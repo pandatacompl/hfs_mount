@@ -1,0 +1,31 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/theme">
+        <file alias="arrow_down.png">res/arrow_down.png</file>
+        <file alias="arrow_down_open.png">res/arrow_down_open.png</file>
+        <file alias="arrow_down_disabled.png">res/arrow_down_disabled.png</file>
+    </qresource>
+    <!-- window / About icon (assets/icon, tools/gen/make_icon.py) -->
+    <qresource prefix="/icon">
+        <file alias="icon_16.png">../../assets/icon/icon_16.png</file>
+        <file alias="icon_32.png">../../assets/icon/icon_32.png</file>
+        <file alias="icon_48.png">../../assets/icon/icon_48.png</file>
+        <file alias="icon_64.png">../../assets/icon/icon_64.png</file>
+        <file alias="icon_128.png">../../assets/icon/icon_128.png</file>
+        <file alias="icon_256.png">../../assets/icon/icon_256.png</file>
+    </qresource>
+    <!-- Help -> Licenses (aboutdialog.cpp). The installer ships the same texts (build.ps1). -->
+    <qresource prefix="/licenses">
+        <file alias="THIRD_PARTY.txt">../../installer/THIRD_PARTY.txt</file>
+        <file alias="hfsmount-LICENSE.txt">../../LICENSE</file>
+        <file alias="WinFsp-License.txt">licenses/WinFsp-License.txt</file>
+        <file alias="Qt-LICENSE.txt">licenses/Qt-LICENSE.txt</file>
+        <file alias="zlib-LICENSE.txt">../../third_party/zlib/LICENSE</file>
+        <file alias="lzfse-LICENSE.txt">../../third_party/lzfse/LICENSE</file>
+        <file alias="bzip2-LICENSE.txt">../../third_party/bzip2/LICENSE</file>
+        <file alias="gcc-COPYING.RUNTIME.txt">licenses/gcc-COPYING.RUNTIME.txt</file>
+        <file alias="gcc-COPYING3.txt">licenses/gcc-COPYING3.txt</file>
+        <file alias="winpthreads-COPYING.txt">licenses/winpthreads-COPYING.txt</file>
+        <file alias="mingw-w64-runtime-COPYING.txt">licenses/mingw-w64-runtime-COPYING.txt</file>
+    </qresource>
+</RCC>

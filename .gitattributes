@@ -1,0 +1,7 @@
+* text=auto
+# run inside WSL: must stay LF
+*.sh text eol=lf
+*.py text eol=lf
+*.img binary
+*.vhd binary
+*.vhdx binary

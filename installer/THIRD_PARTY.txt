@@ -1,0 +1,45 @@
+HFS Mount for Windows
+Copyright (C) 2026 Pandata Sp. z o.o.
+
+EXPERIMENTAL SOFTWARE - USE AT YOUR OWN RISK
+This program is experimental. It writes directly to disks and may damage or destroy data.
+Back up your data first. You use it at your own risk and take responsibility for the
+consequences. To the extent permitted by applicable law, Pandata Sp. z o.o. gives no warranty
+and accepts no liability for data loss or other damage (see also GNU GPL v3, sections 15-16).
+The program is not digitally signed: Windows SmartScreen shows a warning.
+
+This program is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version. It is distributed
+WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. License: hfsmount-LICENSE.txt. Source code is offered where
+the program is downloaded: https://pandata.com.pl
+
+WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos
+https://github.com/winfsp/winfsp
+
+This program contains or uses the following third-party software. The full license texts
+are in this folder (licenses\).
+
+WinFsp 2.2 - Windows File System Proxy (installed separately, its own installer)
+  Copyright (c) Bill Zissimopoulos / Navimatics LLC
+  GPLv3 with the FLOSS exception; commercial licenses available.
+  License: WinFsp-License.txt                                https://winfsp.dev
+
+Qt 5.14.2 (Qt5Core, Qt5Gui, Qt5Widgets, platform and style plugins), dynamically linked
+  Copyright (c) The Qt Company Ltd. and other contributors
+  GNU LGPL version 3. Source: https://download.qt.io/archive/qt/5.14/5.14.2/
+  License: Qt-LICENSE.txt
+
+zlib 1.x - Copyright (c) Jean-loup Gailly and Mark Adler
+  zlib license. License: zlib-LICENSE.txt
+
+LZFSE / LZVN reference implementation - Copyright (c) Apple Inc.
+  BSD 3-clause. License: lzfse-LICENSE.txt
+
+bzip2 1.0.8 (libbzip2) - Copyright (c) 1996-2019 Julian R Seward
+  BSD-style license. License: bzip2-LICENSE.txt
+
+MinGW-w64 GCC 7.3 runtime (libgcc_s_seh-1.dll, libstdc++-6.dll: GPLv3 with the GCC Runtime
+  Library Exception; libwinpthread-1.dll: MIT / ZPL 2.1)
+  Licenses: mingw-licenses\
