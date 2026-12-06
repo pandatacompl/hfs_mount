@@ -1701,6 +1701,8 @@ bool openWriter(int argc, wchar_t **argv, VolumeArgs &va, std::unique_ptr<hfs::V
     hfs::VolumeWriter::Options o;
     o.volume = va.opt;
     o.autoTimes = autoTimes;
+    // Cleanup closes every file (trims the preallocation): appends allocate ahead, 1 MiB at a time
+    o.appendClump = 1u << 20;
     // stage 14: grouped like a journal (written home every --sync ms in the safe order)
     o.groupUnjournaled = unjournaledDisk;
     // --owner UID:GID - owner of new files and folders (stage 8a; default 501:80)

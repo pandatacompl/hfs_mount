@@ -106,7 +106,7 @@ Status planSetPartitionType(BlockDevice &dev, int index, const Guid &gptType, ui
             bool changed = false;
             for (int i = 0; i < 4; ++i) {
                 uint8_t *m = &s0[446 + 16 * i];
-                if (m[4] && m[4] != 0xEE && uint64_t(le32(m + 8)) * 512 == p->offset) {
+                if (m[4] && m[4] != 0xEE && uint64_t(le32(m + 8)) * ss == p->offset) {
                     m[4] = mbrType;
                     changed = true;
                 }

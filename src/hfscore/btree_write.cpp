@@ -169,6 +169,8 @@ Status BTree::writeHeader()
         return st;
     std::vector<uint8_t> d = h->data;
     m_hdr.serialize(d.data() + 14);
+    if (d == h->data) // nothing changed (most updates leave the header alone): no write
+        return Status::success();
     return writeRaw(0, std::move(d));
 }
 

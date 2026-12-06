@@ -47,6 +47,7 @@ Status JournalWriter::open(BlockDevice &dev, uint64_t volOffset, std::unique_ptr
     if (!vh.blockSize || !vh.totalBlocks)
         return Status::error(Err::Corrupt, "bad volume header");
     std::unique_ptr<JournalWriter> j(new JournalWriter(dev, volOffset));
+    bool reserveSeq = false;
     j->m_volumeBytes = uint64_t(vh.totalBlocks) * vh.blockSize;
     Status st = readJournalInfo(dev, volOffset, vh, j->m_info);
     if (!st)
@@ -64,13 +65,32 @@ Status JournalWriter::open(BlockDevice &dev, uint64_t volOffset, std::unique_ptr
         j->m_hdrBuf.assign(h.jhdrSize, 0);
         if (!dev.readAt(volOffset + j->m_info.offset, j->m_hdrBuf.data(), h.jhdrSize))
             return Status::error(Err::Io, "cannot read journal header", dev.lastError());
+        // Block lists of an earlier, interrupted commit may still sit behind `end` with the
+        // sequence number the header holds: never write lists with it again. Persisted, so
+        // that a cut before our first commit completes cannot bring the number back.
+        j->m_hdr.sequence = h.sequence + 1 ? h.sequence + 1 : 1;
+        reserveSeq = true;
     }
     const uint64_t jEnd = j->m_info.offset + j->m_hdr.size;
     if (jEnd > j->m_volumeBytes)
         return Status::error(Err::Corrupt, "journal beyond the volume end");
     if (j->m_hdr.blhdrSize / 16 - 1 > 0xFFFF)
         return Status::error(Err::Unsupported, fmt("journal blhdr_size %llu", j->m_hdr.blhdrSize));
+    j->m_seqPending = reserveSeq;
     out = std::move(j);
+    return Status::success();
+}
+
+Status JournalWriter::reserveSequence()
+{
+    if (!m_seqPending)
+        return Status::success();
+    Status st = writeHeader();
+    if (!st)
+        return st;
+    if (!m_dev.flush())
+        return Status::error(Err::Io, "flush failed", m_dev.lastError());
+    m_seqPending = false;
     return Status::success();
 }
 
@@ -210,9 +230,13 @@ uint64_t JournalWriter::estimateSize(uint64_t bytes, uint64_t blocks) const
 {
     if (!blocks)
         return 0;
-    // greedy packing opens a new list when either limit is hit: at most one extra list per limit
+    // Greedy packing opens a new list when either limit is hit. A list closed by the byte limit
+    // holds more than limit - maxBlock bytes (the next block did not fit), not more than
+    // limit; blocks are at most max(unit, 32 KiB) as VolumeWriter splits them.
+    const uint64_t maxBlock = std::max<uint64_t>(m_hdr.jhdrSize, 32768);
+    const uint64_t perList = listDataLimit() > maxBlock ? listDataLimit() - maxBlock : 1;
     const uint64_t lists = (blocks + listCapacity() - 1) / listCapacity() +
-                           (bytes + listDataLimit() - 1) / listDataLimit();
+                           (bytes + perList - 1) / perList;
     return bytes + lists * m_hdr.blhdrSize;
 }
 
@@ -246,6 +270,9 @@ Status JournalWriter::commit(const std::vector<JournalBlock> &blocks)
     // 2. block lists
     const Order o{m_hdr.bigEndian};
     const uint32_t seq = m_hdr.sequence ? m_hdr.sequence : 1;
+    // Lists carrying `seq` may reach the disk even if this commit fails further on: the next
+    // commit must not reuse the number (it stays advanced when the header write fails).
+    m_hdr.sequence = seq + 1 ? seq + 1 : 1;
     uint64_t pos = m_hdr.end;
     std::vector<uint8_t> hdr(m_hdr.blhdrSize);
     size_t i = 0;
@@ -292,7 +319,6 @@ Status JournalWriter::commit(const std::vector<JournalBlock> &blocks)
     // 3. commit point
     const JournalHeader saved = m_hdr;
     m_hdr.end = pos;
-    m_hdr.sequence = seq + 1 ? seq + 1 : 1;
     Status st = writeHeader();
     if (!st || !m_dev.flush()) {
         m_hdr = saved;

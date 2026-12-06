@@ -1368,6 +1368,11 @@ VOID Cleanup(FSP_FILE_SYSTEM *fs, PVOID ctx, PWSTR name, ULONG flags)
         Status s = h->writer->remove(currentEntry(h, c, name), h->busy(c->node.meta.cnid));
         if (!s) // Cleanup cannot fail; the entry simply stays
             std::fprintf(stderr, "error: delete %ls: %s\n", name ? name : L"?", hfs::describe(s).c_str());
+        // The file may survive the delete (other hard links, or the remove failed): zero-fill
+        // its unwritten tail and trim the preallocation now, not at unmount. A file that is
+        // gone is a no-op for closeFile.
+        if (last && c->rwData)
+            h->writer->closeFile(c->node.meta.cnid, c->rwFork);
         return;
     }
     h->releaseXBuf(*c, name);

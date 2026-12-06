@@ -54,6 +54,10 @@ public:
     // mkfs.hfsplus leaves it) is initialized here like xnu journal_create() does: header
     // written, info block flag cleared, both flushed. External journals: Unsupported.
     static Status open(BlockDevice &dev, uint64_t volOffset, std::unique_ptr<JournalWriter> &out);
+    // Persists the sequence number open() reserved for this mount (see open()). Call it once the
+    // volume is known to be writable; open() itself does not touch the disk for an existing
+    // journal. commit() persists it too, so skipping this is safe, only less strict.
+    Status reserveSequence();
 
     uint32_t unit() const { return m_hdr.jhdrSize; }             // block granularity
     uint64_t journalOffset() const { return m_info.offset; }      // volume-relative
@@ -91,6 +95,7 @@ private:
     uint64_t     m_volumeBytes = 0;
     JournalInfo  m_info;
     JournalHeader m_hdr;
+    bool m_seqPending = false; // m_hdr.sequence was advanced in memory, not yet on disk
     std::vector<uint8_t> m_hdrBuf; // jhdr_size bytes as on disk (reserved bytes kept)
     bool         m_hdrStale = false; // start != end in memory, not yet written
     JournalWriteStats m_stats;

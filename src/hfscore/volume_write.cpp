@@ -155,7 +155,33 @@ Status VolumeWriter::open(BlockDevice &dev, uint64_t offset, const Options &opt,
         std::unique_ptr<Volume> probe;
         if (!(st = Volume::open(dev, offset, probe, opt.volume)))
             return st;
-        const uint32_t bs = probe->header().blockSize;
+        // Refusals first: opening the journal may write (initialize it, see reserveSequence()),
+        // and a volume that is refused must stay untouched. init() checks them again.
+        const VolumeHeader &ph = probe->header();
+        if (probe->usedAlternateHeader())
+            return Status::error(Err::Denied, "primary volume header is damaged (fsck needed)");
+        if (ph.attributes & (kVolHardwareLock | kVolSoftwareLock))
+            return Status::error(Err::Denied, "volume is locked");
+        if (uint64_t(offset) + uint64_t(ph.totalBlocks) * ph.blockSize > dev.size())
+            return Status::error(Err::Denied, "volume extends beyond the device end");
+        if (ph.blockSize > (1u << 20))
+            return Status::error(Err::Unsupported, "allocation block size above 1 MiB");
+        {
+            // Same as init(): the bitmap must agree with the header (opening the journal may
+            // write, a volume refused here must stay untouched).
+            std::shared_ptr<Fork> af;
+            Allocator a;
+            if (!(st = probe->openFork(kAllocationFileID, ForkType::Data, ph.allocationFile, af)))
+                return Status::error(st.code, "allocation file: " + st.msg, st.win32);
+            if (!(st = a.load(*af, ph.totalBlocks, ph.nextAllocation)))
+                return st;
+            if (a.freeBlocks() != ph.freeBlocks)
+                return Status::error(Err::Corrupt,
+                                     fmt("allocation bitmap has %llu free blocks, volume header says "
+                                         "%llu (fsck needed)",
+                                         a.freeBlocks(), ph.freeBlocks));
+        }
+        const uint32_t bs = ph.blockSize;
         probe.reset();
         if (!(st = JournalWriter::open(dev, offset, w->m_journal)))
             return Status::error(st.code, "journal: " + st.msg, st.win32);
@@ -175,6 +201,8 @@ Status VolumeWriter::open(BlockDevice &dev, uint64_t offset, const Options &opt,
     }
     if (!(st = w->init()))
         return st;
+    if (w->m_journal && !(st = w->m_journal->reserveSequence()))
+        return Status::error(st.code, "journal: " + st.msg, st.win32);
     if (!(st = w->markMounted(true)))
         return st;
     // Files that were open-unlinked when the volume was last written and never closed (crash):
@@ -218,7 +246,9 @@ Status VolumeWriter::init()
         return Status::error(st.code, "allocation file: " + st.msg, st.win32);
     if (!(st = m_alloc.load(*m_allocFork, h.totalBlocks, h.nextAllocation)))
         return st;
-    m_alloc.setHolding(grouped());
+    // Always: blocks freed earlier in an operation must not be reallocated (and overwritten)
+    // by the same operation, or a failed operation could not be rolled back by reload().
+    m_alloc.setHolding(true);
     if (m_alloc.freeBlocks() != h.freeBlocks)
         return Status::error(Err::Corrupt,
                              fmt("allocation bitmap has %llu free blocks, volume header says %llu "
@@ -457,6 +487,14 @@ Status VolumeWriter::commit()
         fail(describe(st));
         return st;
     }
+    if (m_journal && !m_txn->pendingPages() && !m_opt.flushEachCommit) {
+        // Nothing dirty in this operation (e.g. an overwrite inside a file): the group did not
+        // grow, so there is nothing to estimate or to commit.
+        m_txn->commit();
+        m_alloc.commitHeld();
+        ++m_stats.transactions;
+        return Status::success();
+    }
     if (m_journal) {
         // Keep every journal transaction within the journal: commit the group first when
         // this operation would overflow it; refuse an operation that is too large by itself.
@@ -497,6 +535,9 @@ Status VolumeWriter::commit()
             return Status::error(Err::Io, "device flush failed", m_dev.lastError());
         }
     }
+    // Home-committed: what the operation freed may be reused by the next one.
+    m_alloc.commitHeld();
+    m_alloc.releaseGroupHeld();
     m_vhDirty = false;
     return Status::success();
 }
@@ -1726,7 +1767,23 @@ Status VolumeWriter::write(uint32_t cnid, uint64_t offset, const void *buf, size
         obj = e.cnid;
         ForkData fd = forkOf(e, type);
         const uint64_t size = fd.logicalSize, end = offset + len;
-        if (!(st = growFork(obj, type, fd, end)))
+        const uint32_t bs = vh().blockSize;
+        uint64_t target = end;
+        const uint64_t clump = std::max<uint64_t>(m_opt.appendClump, bs);
+        if (m_opt.appendClump && end > uint64_t(fd.totalBlocks) * bs && end >= (128u << 10)) {
+            // Growing by appends: allocate ahead (Options::appendClump), so that files appended
+            // at the same time do not take turns in the roving allocator, one extent per write.
+            // Only for files that are already 128 KiB long (small files and logs grow in place
+            // as before), and only with plenty of room: a request that fails half way
+            // (the extents B-tree needing to grow) cannot be retried, the operation fails.
+            // closeFile() trims the surplus.
+            const uint64_t ahead = (end + clump - 1) / clump * clump;
+            const uint64_t avail = m_alloc.freeBlocks() - m_alloc.heldBlocks();
+            const uint64_t extra = (ahead - uint64_t(fd.totalBlocks) * bs) / bs;
+            if (avail > extra + vh().totalBlocks / 20)
+                target = ahead;
+        }
+        if (!(st = growFork(obj, type, fd, target)))
             return st;
         fd.logicalSize = std::max(size, end);
         std::shared_ptr<Fork> f;
@@ -1741,11 +1798,14 @@ Status VolumeWriter::write(uint32_t cnid, uint64_t offset, const void *buf, size
         newSize = fd.logicalSize;
         newVdl = std::max(vdl, end);
         const uint32_t now = macNow();
+        const std::vector<uint8_t> before = rec;
         fd.serialize(rec.data() + forkRecOffset(type));
         if (m_opt.autoTimes) {
             putBe32(rec.data() + kRecContentMod, now);
             putBe32(rec.data() + kRecAttrMod, now);
         }
+        if (rec == before) // overwrite inside the file, same second: the record is unchanged
+            return Status::success();
         return putRecord(key, rec);
     });
     if (st) {
@@ -2069,6 +2129,8 @@ Status VolumeWriter::ensureAttributesTree()
     Fork tf(*m_txn, m_offset, bs, bytes, ext);
     if (!(st = tf.write(0, node.data(), node.size())))
         return st;
+    // The header node must reach the disk before the volume header that points at it.
+    m_txn->markFresh(m_offset + uint64_t(ext[0].startBlock) * bs, node.size());
     vh().attributesFile = fd;
     m_vhDirty = true;
     m_altDirty = true;

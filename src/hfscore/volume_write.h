@@ -94,6 +94,12 @@ public:
         // write() / setSize() update the file's modify + change times. Off for the WinFsp
         // mount: there the kernel decides (Cleanup flags), keeping times a program set.
         bool autoTimes = true;
+        // write() that grows a file allocates ahead, in multiples of this many bytes (0 = exactly
+        // what the write needs). Files appended at the same time then do not take turns in the
+        // roving allocator, one extent per write. The surplus is given back by closeFile(), so
+        // only for callers that close their files (the WinFsp mount does, in Cleanup); until
+        // then freeBytes() is lower by it.
+        uint32_t appendClump = 0;
         // Owner of new files and folders (bsdInfo.ownerID / groupID; stage 8a). Default 501:80
         // = the first macOS user : group "admin", what a Mac would write for its owner; 99:99
         // ("unknown", the stage 6-8 behaviour) matches anybody on a Mac with ownership ignored.

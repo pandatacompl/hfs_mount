@@ -1491,7 +1491,7 @@ void MainWindow::openImage()
     QSettings st = settings();
     const QString f = QFileDialog::getOpenFileName(
         this, QStringLiteral("Open disk image"), st.value(QStringLiteral("imageDir")).toString(),
-        QStringLiteral("Disk images (*.img *.dd *.raw *.bin *.dmg *.cdr *.iso *.vhd *.sparseimage);;"
+        QStringLiteral("Disk images (*.img *.dd *.raw *.bin *.dmg *.sparseimage);;"
                        "All files (*)"));
     if (f.isEmpty())
         return;
