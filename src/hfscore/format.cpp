@@ -53,15 +53,6 @@ uint64_t btreeClump(uint64_t sectors, uint32_t blockSize, uint32_t nodeSize, int
     return clump ? clump : mod;
 }
 
-// newfs_hfs default journal size.
-uint64_t defaultJournal(uint64_t bytes)
-{
-    if (bytes < 128 * kMiB)
-        return 512 * 1024;
-    const uint64_t scale = std::min<uint64_t>(bytes / (100 * kGiB) + 1, 64);
-    return 8 * kMiB * scale;
-}
-
 uint64_t roundUp(uint64_t v, uint64_t m) { return (v + m - 1) / m * m; }
 
 std::string fmt(const char *f, unsigned long long a, unsigned long long b = 0)
@@ -205,8 +196,37 @@ std::vector<uint8_t> threadData(bool folder, uint32_t parentID, const std::u16st
     return t;
 }
 
-// ".journal" / ".journal_info_block" as newfs (and macOS) write them.
 std::vector<uint8_t> journalFileData(uint32_t cnid, uint32_t now, const FormatPlan::Area &a)
+{
+    return journalFileRecord(cnid, now, a.start, a.blocks, a.bytes);
+}
+
+} // namespace
+
+// newfs_hfs default journal size.
+uint64_t defaultJournalSize(uint64_t bytes)
+{
+    if (bytes < 128 * kMiB)
+        return 512 * 1024;
+    const uint64_t scale = std::min<uint64_t>(bytes / (100 * kGiB) + 1, 64);
+    return 8 * kMiB * scale;
+}
+
+Status checkJournalSize(uint64_t bytes, uint32_t sectorSize)
+{
+    const uint32_t jhdr = std::max<uint32_t>(512, sectorSize);
+    if (bytes < 512 * 1024 || bytes < 64ull * jhdr)
+        return Status::error(Err::Invalid, fmt("journal of %llu bytes is too small (512 KiB "
+                                               "at least)", bytes));
+    if (bytes > 1024 * kMiB)
+        return Status::error(Err::Invalid, fmt("journal of %llu bytes is too large (1 GiB at "
+                                               "most)", bytes));
+    return Status::success();
+}
+
+// ".journal" / ".journal_info_block" as newfs (and macOS) write them.
+std::vector<uint8_t> journalFileRecord(uint32_t cnid, uint32_t now, uint32_t startBlock,
+                                       uint32_t blocks, uint64_t bytes)
 {
     std::vector<uint8_t> d(kFileRecordSize, 0);
     putBe16(d.data(), uint16_t(kRecFile));
@@ -220,14 +240,12 @@ std::vector<uint8_t> journalFileData(uint32_t cnid, uint32_t now, const FormatPl
     putBe32(d.data() + 52, kHfsPlusCreator);
     putBe16(d.data() + 56, kFinderIsInvisible | kFinderNameLocked);
     ForkData fd;
-    fd.logicalSize = a.bytes;
-    fd.totalBlocks = a.blocks;
-    fd.extents[0] = {a.start, a.blocks};
+    fd.logicalSize = bytes;
+    fd.totalBlocks = blocks;
+    fd.extents[0] = {startBlock, blocks};
     fd.serialize(d.data() + 88);
     return d;
 }
-
-} // namespace
 
 uint64_t FormatPlan::writeBytes() const
 {
@@ -302,15 +320,11 @@ Status planFormat(uint64_t bytes, uint32_t sectorSize, const FormatOptions &o, F
     p.bitmap.blocks = uint32_t(p.bitmap.bytes / bs);
 
     if (o.journaled) {
-        uint64_t j = o.journalSize ? o.journalSize : defaultJournal(bytes);
+        uint64_t j = o.journalSize ? o.journalSize : defaultJournalSize(bytes);
         j = roundUp(j, bs);
-        const uint32_t jhdr = std::max<uint32_t>(512, sectorSize);
-        if (j < 512 * 1024 || j < 64ull * jhdr)
-            return Status::error(Err::Invalid, fmt("journal of %llu bytes is too small (512 KiB "
-                                                   "at least)", j));
-        if (j > 1024 * kMiB)
-            return Status::error(Err::Invalid, fmt("journal of %llu bytes is too large (1 GiB at "
-                                                   "most)", j));
+        Status js = checkJournalSize(j, sectorSize);
+        if (!js)
+            return js;
         p.jib.bytes = bs;
         p.jib.blocks = 1;
         p.journal.bytes = j;

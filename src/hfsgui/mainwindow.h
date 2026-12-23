@@ -82,6 +82,8 @@ private:
     void runReplay(const SourceInfo &s, const PartRow &r, bool allowTruncate);
     void formatSelected();
     void renameVolume();
+    // Journal on / off (hfsmount journal --enable|--disable --yes), unmounted clean volumes.
+    void toggleJournal();
     void openImage();
     void openBundle();
     void addImage(const QString &path);
@@ -116,7 +118,8 @@ private:
     QPlainTextEdit *m_log = nullptr;
     QLabel         *m_statusMounts = nullptr;
     QAction        *m_actFormat = nullptr, *m_actCloseImage = nullptr, *m_actUndo = nullptr,
-                   *m_actRename = nullptr, *m_actCheck = nullptr, *m_actRepair = nullptr;
+                   *m_actRename = nullptr, *m_actCheck = nullptr, *m_actRepair = nullptr,
+                   *m_actJournal = nullptr;
 
     MountManager   *m_mounts = nullptr;
     RemovalGuard   *m_guard = nullptr;

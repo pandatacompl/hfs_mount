@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "block_device.h"
 #include "status.h"
@@ -78,6 +79,16 @@ struct FormatPlan
 // Sizes and layout for an area of `bytes` on a device with `sectorSize` logical sectors.
 // Invalid options / too small an area -> Invalid / NoSpace / Unsupported with the reason.
 Status planFormat(uint64_t bytes, uint32_t sectorSize, const FormatOptions &opt, FormatPlan &out);
+
+// newfs_hfs default journal size for a volume of `bytes` (512 KiB below 128 MiB, else 8 MiB
+// per started 100 GiB, at most 512 MiB).
+uint64_t defaultJournalSize(uint64_t bytes);
+// Journal size limits (512 KiB .. 1 GiB, at least 64 journal blocks): Invalid with the reason.
+Status checkJournalSize(uint64_t bytes, uint32_t sectorSize);
+// Catalog file record of ".journal" / ".journal_info_block" as newfs writes it: invisible,
+// name-locked, type 'jrnl' creator 'hfs+', mode S_IFREG only, owner 0, one data extent.
+std::vector<uint8_t> journalFileRecord(uint32_t cnid, uint32_t now, uint32_t startBlock,
+                                       uint32_t blocks, uint64_t bytes);
 
 // Multi-line report of a plan (CLI dry run, GUI).
 std::string describe(const FormatPlan &p);

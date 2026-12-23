@@ -141,6 +141,7 @@ private:
                  std::string &why);
     void checkStructure(Tree &t);
     bool collectByScan(Tree &t);
+    void rescueUnreferencedCatalogLeaves(Tree &t, const std::vector<bool> &live, const std::set<uint32_t> &isMap);
     bool parseCatalog();
     void fixNames();
     void fixOpenUnlinked();
@@ -513,6 +514,7 @@ bool Repairer::collectByScan(Tree &t)
         uint32_t node;
     };
     std::vector<Item> items;
+    bool unorderedNoted = false; // one action per leaf node
     for (uint32_t k = 1; k < h.totalNodes; ++k) {
         if (!live[k])
             continue;
@@ -555,12 +557,19 @@ bool Repairer::collectByScan(Tree &t)
             it.rec.key.assign(r.key, r.key + r.keyLen);
             it.rec.data.assign(r.data, r.data + r.dataLen);
             it.node = k;
-            if (i && t.cmp(items.back().rec.key.data(), items.back().rec.key.size(), r.key, r.keyLen) >= 0) {
-                refuse(fmt("%s B-tree: keys out of order inside leaf node %u", t.name, k));
-                return false;
+            // Keys out of order inside a leaf (a torn node write): every record parsed, so the
+            // sort below puts them right; copies of one key are settled further down.
+            if (i && !unorderedNoted &&
+                t.cmp(items.back().rec.key.data(), items.back().rec.key.size(), r.key, r.keyLen) >= 0) {
+                act(2, "leaf-order",
+                    fmt("%s B-tree: keys out of order inside leaf node %u (first at record %u): "
+                        "the records are sorted again",
+                        t.name, k, unsigned(i)));
+                unorderedNoted = true;
             }
             items.push_back(std::move(it));
         }
+        unorderedNoted = false;
     }
     std::stable_sort(items.begin(), items.end(), [&](const Item &a, const Item &b) {
         return t.cmp(a.rec.key.data(), a.rec.key.size(), b.rec.key.data(), b.rec.key.size()) < 0;
@@ -598,8 +607,29 @@ bool Repairer::collectByScan(Tree &t)
             if (items[i - 1].rec.data != items[i].rec.data || items[i - 1].rec.key != items[i].rec.key) {
                 const uint32_t a = items[i - 1].node, b = items[i].node;
                 const uint32_t routed = routedLeaf(items[i].rec.key);
+                if (routed != a && routed != b && a == b && t.fileID == kAttributesFileID) {
+                    // Two versions of one extended attribute in the same leaf (a torn in-place
+                    // update): nothing says which is newer, and an xattr is metadata, not file
+                    // data. The later one in the node is kept; the earlier is reported.
+                    const auto &x = items[i - 1].rec.data, &y = items[i].rec.data;
+                    size_t diffs = 0;
+                    for (size_t q = 0; q < x.size() && q < y.size(); ++q)
+                        diffs += x[q] != y[q];
+                    act(2, "duplicate-attribute",
+                        fmt("%s B-tree: two versions of one attribute in leaf node %u (%zu of %zu bytes "
+                            "differ): the later one in the node is kept",
+                            t.name, a, diffs, x.size()));
+                    t.orig.back() = items[i].rec;
+                    continue;
+                }
                 if (routed != a && routed != b) {
-                    refuse(fmt("%s B-tree: two different records with the same key in nodes %u and %u", t.name, a, b));
+                    std::string kh;
+                    for (size_t q = 0; q < items[i].rec.key.size() && q < 48; ++q)
+                        kh += fmt("%02x", items[i].rec.key[q]);
+                    refuse(fmt("%s B-tree: two different records with the same key in nodes %u and %u "
+                               "(key %s, data %zu and %zu bytes)",
+                               t.name, a, b, kh.c_str(), items[i - 1].rec.data.size(),
+                               items[i].rec.data.size()));
                     return false;
                 }
                 act(1, "duplicate-record",
@@ -614,7 +644,177 @@ bool Repairer::collectByScan(Tree &t)
         }
         t.orig.push_back(items[i].rec);
     }
+    if (t.fileID == kCatalogFileID)
+        rescueUnreferencedCatalogLeaves(t, live, isMap);
     return true;
+}
+
+// Leaf nodes the node map calls free and nobody points to can hold stale records (deleted
+// files) or live ones whose map bit and index record were lost in a torn write. Dropping them
+// lost 3470 files (72 GB) on a lab disk. A file record from such a node is kept when the
+// evidence says it is alive: no live record has its key or CNID, it has data, and every block of
+// its inline extents is marked used in the allocation bitmap as it is on disk. The folders
+// above it are brought back as far as they are needed (the others stay dropped). Records of
+// deleted files whose blocks were reused since still pass, a cross-link then decides (the file
+// changed last keeps the block).
+void Repairer::rescueUnreferencedCatalogLeaves(Tree &t, const std::vector<bool> &live, const std::set<uint32_t> &isMap)
+{
+    const BTree &bt = *t.bt;
+    const BTreeHeader &h = bt.header();
+    std::shared_ptr<Fork> af;
+    if (!openSpecialFork(kAllocationFileID, m_vh.allocationFile, af))
+        return;
+    const uint64_t bmBytes = (uint64_t(m_total) + 7) / 8;
+    std::vector<uint8_t> bm;
+    bm.resize(size_t(bmBytes));
+    if (!af->read(0, bm.data(), bm.size()))
+        return; // without the bitmap there is no evidence
+    auto used = [&](uint64_t start, uint64_t count) {
+        if (start + count > m_total)
+            return false;
+        for (uint64_t b = start; b < start + count; ++b)
+            if (!(bm[size_t(b / 8)] & (0x80 >> (b % 8))))
+                return false;
+        return true;
+    };
+    auto forkEvidence = [&](const uint8_t *p, bool &nonEmpty) {
+        ForkData fd;
+        fd.parse(p);
+        if (fd.logicalSize)
+            nonEmpty = true;
+        uint64_t blocks = 0;
+        for (const ExtentDescriptor &e : fd.extents) {
+            if (!e.blockCount)
+                break;
+            if (!used(e.startBlock, e.blockCount))
+                return false;
+            blocks += e.blockCount;
+        }
+        return !fd.logicalSize || blocks > 0;
+    };
+    auto recType16 = [](const Rec &r) { return r.data.size() >= 12 ? int(int16_t(be16(r.data.data()))) : 0; };
+    auto cnidOf = [](const Rec &r) { return be32(r.data.data() + 8); };
+
+    std::set<uint32_t> liveCnid;
+    for (const Rec &r : t.orig) {
+        const int ty = recType16(r);
+        if (ty == kRecFile || ty == kRecFolder)
+            liveCnid.insert(cnidOf(r));
+    }
+    auto isLiveKey = [&](const std::vector<uint8_t> &key) {
+        auto it = std::lower_bound(t.orig.begin(), t.orig.end(), key, [&](const Rec &a, const std::vector<uint8_t> &k) {
+            return t.cmp(a.key.data(), a.key.size(), k.data(), k.size()) < 0;
+        });
+        return it != t.orig.end() && t.cmp(it->key.data(), it->key.size(), key.data(), key.size()) == 0;
+    };
+    struct Cand
+    {
+        Rec rec;
+        uint32_t node;
+    };
+    std::vector<Cand> files;
+    std::map<uint32_t, Cand> folders; // cnid -> newest
+    auto newer = [&](const Rec &a, const Rec &b) { // is a newer than b
+        return std::max(be32(a.data.data() + 16), be32(a.data.data() + 20)) >
+               std::max(be32(b.data.data() + 16), be32(b.data.data() + 20));
+    };
+    for (uint32_t k = 1; k < h.totalNodes; ++k) {
+        if (live[k] || isMap.count(k))
+            continue;
+        NodePtr node;
+        if (!bt.loadNode(k, node) || node->kind != kNodeLeaf || node->height != 1)
+            continue;
+        std::vector<Cand> here;
+        bool ok = true;
+        for (uint16_t i = 0; i < node->numRecords(); ++i) {
+            BTree::Rec r;
+            if (!bt.parseRec(*node, i, r)) {
+                ok = false;
+                break;
+            }
+            Cand c;
+            c.rec.key.assign(r.key, r.key + r.keyLen);
+            c.rec.data.assign(r.data, r.data + r.dataLen);
+            c.node = k;
+            const int ty = recType16(c.rec);
+            if ((ty == kRecFile && c.rec.data.size() >= kFileRecordSize) ||
+                (ty == kRecFolder && c.rec.data.size() >= kFolderRecordSize))
+                here.push_back(std::move(c));
+        }
+        if (!ok)
+            continue; // a node that does not parse is no evidence of anything
+        for (Cand &c : here) {
+            const uint32_t id = cnidOf(c.rec);
+            // (nextCatalogID is no evidence: a torn header write leaves it below the CNIDs in use;
+            // fixCounts raises it)
+            if (liveCnid.count(id) || isLiveKey(c.rec.key))
+                continue;
+            if (recType16(c.rec) == kRecFolder) {
+                auto f = folders.find(id);
+                if (f == folders.end() || newer(c.rec, f->second.rec))
+                    folders[id] = c;
+                continue;
+            }
+            bool nonEmpty = false;
+            if (!forkEvidence(c.rec.data.data() + 88, nonEmpty) || !forkEvidence(c.rec.data.data() + 168, nonEmpty) ||
+                !nonEmpty)
+                continue;
+            files.push_back(std::move(c));
+        }
+    }
+    if (files.empty())
+        return;
+    // one record per key and per CNID: the newest
+    std::sort(files.begin(), files.end(), [&](const Cand &a, const Cand &b) {
+        const int c = t.cmp(a.rec.key.data(), a.rec.key.size(), b.rec.key.data(), b.rec.key.size());
+        if (c) return c < 0;
+        if (newer(a.rec, b.rec) != newer(b.rec, a.rec)) return newer(a.rec, b.rec);
+        return a.node > b.node;
+    });
+    std::vector<Cand> keep;
+    std::set<uint32_t> keptCnid;
+    for (Cand &c : files) {
+        if (!keep.empty() && t.cmp(keep.back().rec.key.data(), keep.back().rec.key.size(), c.rec.key.data(),
+                                   c.rec.key.size()) == 0)
+            continue;
+        if (!keptCnid.insert(cnidOf(c.rec)).second)
+            continue;
+        keep.push_back(std::move(c));
+    }
+    // folders above the kept files, when no live folder has that CNID
+    std::vector<Cand> keepFolders;
+    std::set<uint32_t> haveFolder, work;
+    for (const Rec &r : t.orig)
+        if (recType16(r) == kRecFolder)
+            haveFolder.insert(cnidOf(r));
+    for (const Cand &c : keep)
+        work.insert(be32(c.rec.key.data()));
+    size_t folderRounds = 0;
+    while (!work.empty() && folderRounds++ < 64) {
+        std::set<uint32_t> next;
+        for (uint32_t id : work) {
+            if (id < 16 || haveFolder.count(id))
+                continue;
+            auto f = folders.find(id);
+            if (f == folders.end() || isLiveKey(f->second.rec.key))
+                continue;
+            haveFolder.insert(id);
+            keepFolders.push_back(f->second);
+            next.insert(be32(f->second.rec.key.data()));
+        }
+        work = std::move(next);
+    }
+    for (Cand &c : keep)
+        t.orig.push_back(std::move(c.rec));
+    for (Cand &c : keepFolders)
+        t.orig.push_back(std::move(c.rec));
+    std::stable_sort(t.orig.begin(), t.orig.end(), [&](const Rec &a, const Rec &b) {
+        return t.cmp(a.key.data(), a.key.size(), b.key.data(), b.key.size()) < 0;
+    });
+    act(2, "unreferenced-leaf-records",
+        fmt("%s B-tree: %zu file record(s) and %zu folder record(s) found in leaf nodes that the node map and the "
+            "index do not reach are kept: their blocks are allocated and no live record has their key or CNID",
+            t.name, keep.size(), keepFolders.size()));
 }
 
 bool Repairer::loadTree(Tree &t, uint32_t fileID, const ForkData &fd, KeyCompare cmp, const char *name)
@@ -1396,7 +1596,33 @@ bool Repairer::fixAllocation()
     for (const auto &kv : m_obj)
         if (!isFolder(m_cat.recs[kv.second]))
             ids.push_back(kv.first);
-    std::sort(ids.begin(), ids.end());
+    // Two files that claim one block cannot both keep it: the one that claims later is cut
+    // there. The file changed last claims first: a block that was freed by the older file and
+    // reused by the newer one (the older file's update was lost in a torn write) belongs to the
+    // newer. Ties: the larger file, then the lower CNID. (Lab disk: a plist from 2016/2021 whose
+    // record pointed into the middle of a video written later; "lowest CNID first" cut the
+    // video in half.)
+    {
+        struct Key { uint32_t mod; uint64_t blocks; };
+        std::map<uint32_t, Key> key;
+        for (uint32_t cnid : ids) {
+            const uint8_t *d = m_cat.recs[m_obj[cnid]].data.data();
+            ForkData a, b;
+            a.parse(d + 88);
+            b.parse(d + 168);
+            key[cnid] = {std::max(be32(d + 16), be32(d + 20)), // content / attribute modification date
+                         std::max<uint64_t>(a.totalBlocks, (a.logicalSize + m_bs - 1) / m_bs) +
+                             std::max<uint64_t>(b.totalBlocks, (b.logicalSize + m_bs - 1) / m_bs)};
+        }
+        std::sort(ids.begin(), ids.end(), [&](uint32_t x, uint32_t y) {
+            const Key &a = key[x], &b = key[y];
+            if (a.mod != b.mod)
+                return a.mod > b.mod;
+            if (a.blocks != b.blocks)
+                return a.blocks > b.blocks;
+            return x < y;
+        });
+    }
     for (uint32_t cnid : ids) {
         for (uint8_t ft : {uint8_t(0x00), uint8_t(0xFF)}) {
             Rec &r = m_cat.recs[m_obj[cnid]];

@@ -11,6 +11,7 @@
 //   hfsmount mount <device|image> [-o byteOffset] [-m X:|*] [-t sec] [-d flags]
 //        [--symlinks reparse|file]                        WinFsp read-only mount (stage 3)
 //   hfsmount journal|replay|replay-undo ...               journal state / replay (stage 5)
+//   hfsmount journal ... --enable|--disable               journal on / off (journal_toggle.h)
 //   hfsmount mkdir|put|rm|mv ...                          write tools (stages 6-7)
 //   hfsmount ln / xattr --set|--rm ...                    hard links, xattrs (stage 8)
 //   hfsmount format ... / --owner UID:GID                 format, owner of new files (8a)
@@ -36,6 +37,7 @@
 #include "hfscore/decmpfs.h"
 #include "hfscore/format.h"
 #include "hfscore/journal.h"
+#include "hfscore/journal_toggle.h"
 #include "hfscore/hfs_probe.h"
 #include "hfscore/partition_edit.h"
 #include "hfscore/repair.h"
@@ -107,6 +109,9 @@ int usage()
                  "  hfsmount mv    <dev|image> [-o byteOffset] /from /to [--replace]\n"
                  "  hfsmount label <dev|image> [-o byteOffset] \"New name\"   (rename the volume)\n"
                  "  hfsmount journal <device|image> [-o byteOffset] [-v] [--no-extra]\n"
+                 "  hfsmount journal <dev|image> [-o byteOffset] --enable [--journal-size bytes] [--yes]\n"
+                 "  hfsmount journal <dev|image> [-o byteOffset] --disable [--yes]\n"
+                 "                 (clean volumes; without --yes: dry run)\n"
                  "  hfsmount replay  <device|image> [-o byteOffset] [--backup file] [--no-extra]\n"
                  "                 [--allow-truncate] [--yes]   (without --yes: dry run)\n"
                  "  hfsmount replay-undo <device|image> <backupFile> [--yes] [--ignore-size]\n"
@@ -1094,32 +1099,164 @@ void printPlan(const hfs::ReplayPlan &p, bool verbose)
                     l.bytesUsed, l.extra ? "  [past end]" : "");
 }
 
-// Replayed in memory: does the volume open and pass the read-only check of B-trees?
+// Replayed in memory (hfs::checkReplay): does the volume open and pass the read-only check of
+// B-trees? A replay is refused when it applies badly, or when it turns a sound volume into a
+// broken one. B-trees that were already broken before the replay (an interrupted write that
+// left the volume INCONSISTENT) are not made worse by it: the journal cannot repair such a
+// volume, and `hfsmount repair` refuses to run until the journal is replayed, so refusing here
+// would be a dead end. That case is allowed, with a note; the repair must follow.
 bool verifyReplayed(hfs::BlockDevice &dev, const VolumeArgs &va, const hfs::ReplayPlan &plan)
 {
-    hfs::CowBlockDevice cow(dev);
-    hfs::Status st = hfs::applyReplay(cow, plan, true);
-    std::unique_ptr<hfs::Volume> v;
-    if (st)
-        st = hfs::Volume::open(cow, va.off, v, va.opt);
-    if (st) {
-        uint64_t recs = 0;
-        const hfs::BTree *trees[] = {&v->catalog(), &v->extentsTree(), v->attributesTree()};
-        for (const hfs::BTree *t : trees)
-            if (st && t)
-                st = t->verify(&recs);
+    const hfs::ReplayCheck c = hfs::checkReplay(dev, va.off, plan, va.opt);
+    switch (c.verdict) {
+    case hfs::ReplayVerdict::Sound:
+        std::printf("in memory   volume opens, B-trees OK, %s\n", c.health.describe().c_str());
+        return true;
+    case hfs::ReplayVerdict::AlreadyBroken:
+        std::printf("in memory   %s\n", hfs::describe(c.after).c_str());
+        std::printf("on disk     the B-trees were already broken before the replay (%s):\n"
+                    "            the replay does not cause it; run hfsmount repair after it\n",
+                    hfs::describe(c.before).c_str());
+        return true;
+    case hfs::ReplayVerdict::Breaks:
+        std::printf("in memory   %s\n", hfs::describe(c.after).c_str());
+        std::printf("            the volume was sound before the replay: the replay would break it\n");
+        return false;
+    case hfs::ReplayVerdict::Failed:
+        break;
     }
-    hfs::VolumeHealth h;
-    if (st)
-        st = hfs::assessVolume(cow, va.off, h);
-    std::printf("in memory   %s%s\n", st ? "volume opens, B-trees OK, " : "",
-                st ? h.describe().c_str() : hfs::describe(st).c_str());
-    return st.ok();
+    std::printf("in memory   %s\n", hfs::describe(c.after.ok() ? c.before : c.after).c_str());
+    return false;
 }
 
 // journal <dev> [-o off] [-v] [--no-extra]     state, journal header, replay plan (read-only)
+// journal <dev> [-o off] --enable [--journal-size bytes] | --disable  [--yes]
+//   turns the journal of a clean volume on / off (journal_toggle.h); without --yes: dry run
+int cmdJournalToggle(int argc, wchar_t **argv)
+{
+    VolumeArgs va;
+    if (!locateVolume(argc, argv, va))
+        return 1;
+    int mode = 0; // 1 enable, -1 disable
+    bool yes = false;
+    hfs::JournalToggleOptions o;
+    for (size_t i = 0; i < va.rest.size(); ++i) {
+        const std::wstring &a = va.rest[i];
+        if (a == L"--enable" && mode != -1)
+            mode = 1;
+        else if (a == L"--disable" && mode != 1)
+            mode = -1;
+        else if (a == L"--yes")
+            yes = true;
+        else if (a == L"--journal-size" && i + 1 < va.rest.size()) {
+            wchar_t *end = nullptr;
+            o.journalSize = std::wcstoull(va.rest[++i].c_str(), &end, 0);
+            if (!o.journalSize || (end && *end)) {
+                std::fprintf(stderr, "--journal-size needs a number of bytes\n");
+                return 2;
+            }
+        } else
+            return usage();
+    }
+    if (!mode || (mode < 0 && o.journalSize))
+        return usage();
+    if (!va.haveHealth)
+        return 1;
+    if (va.inWrapper) {
+        std::fprintf(stderr, "volumes inside an HFS wrapper cannot be written\n");
+        return 1;
+    }
+    o.volume = va.opt;
+    const char *what = mode > 0 ? "enable journal" : "disable journal";
+    auto run = [&](hfs::BlockDevice &dev, hfs::JournalToggleResult &r) {
+        return mode > 0 ? hfs::enableJournal(dev, va.off, o, r) : hfs::disableJournal(dev, va.off, o, r);
+    };
+    std::printf("volume      @%llu\n", (unsigned long long)va.off);
+    std::printf("state       %s\n", va.health.describe().c_str());
+    o.dryRun = true;
+    hfs::JournalToggleResult r;
+    hfs::Status st = run(*va.dev, r);
+    if (!st) {
+        std::fprintf(stderr, "%s: refused: %s\n", what, hfs::describe(st).c_str());
+        if (st.code == hfs::Err::Denied && va.health.replayable())
+            std::fprintf(stderr, "Replay the journal first: hfsmount replay <device> --yes\n");
+        return 1;
+    }
+    if (r.already) {
+        std::printf("nothing to do: the volume is %s\n", mode > 0 ? "already journaled" : "not journaled");
+        return 0;
+    }
+    if (mode > 0) {
+        // New catalog records and blocks are written without a journal, and reused journal
+        // files get raw writes: not on top of damage.
+        std::printf("checking the volume first...\n");
+        std::fflush(stdout);
+        std::unique_ptr<hfs::Volume> v;
+        hfs::ConsistencyReport rep;
+        hfs::Status cs = hfs::Volume::open(*va.dev, va.off, v, va.opt);
+        if (cs)
+            cs = hfs::checkConsistency(*v, rep);
+        if (!cs || !rep.ok()) {
+            std::fprintf(stderr, "%s: refused: the volume is not consistent: %s. Repair it first "
+                                 "(hfsmount repair).\n",
+                         what,
+                         !cs ? hfs::describe(cs).c_str()
+                             : (std::to_string(rep.problemCount) + " problem(s), first: " +
+                                (rep.problems.empty() ? std::string("?") : rep.problems[0]))
+                                   .c_str());
+            return 1;
+        }
+        std::printf("volume checks clean\n");
+    }
+    std::printf("%s: %s\n", what, r.describe().c_str());
+    if (!yes) {
+        std::printf("dry run: nothing written. Add --yes to %s.\n", what);
+        return 0;
+    }
+
+    va.dev.reset();
+    va.dev = openOrReport(va.path, true);
+    if (!va.dev)
+        return 1;
+    if (auto *disk = dynamic_cast<hfs::DiskDevice *>(va.dev.get())) {
+        uint8_t b[512];
+        if (!va.dev->readAt(va.off + 1024, b, sizeof b)) {
+            std::fprintf(stderr, "cannot read the volume header\n");
+            return 1;
+        }
+        hfs::VolumeHeader vh;
+        vh.parse(b);
+        const uint64_t len = std::max<uint64_t>(uint64_t(vh.totalBlocks) * vh.blockSize, va.opt.areaSize);
+        std::wstring err;
+        if (!disk->prepareWrite(va.off, len, &err)) {
+            std::fprintf(stderr, "cannot get write access: %ls\n", err.c_str());
+            return 1;
+        }
+    }
+    o.dryRun = false;
+    if (!(st = run(*va.dev, r))) {
+        std::fprintf(stderr, "%s FAILED: %s\n", what, hfs::describe(st).c_str());
+        hfs::VolumeHealth after;
+        if (hfs::assessVolume(*va.dev, va.off, after))
+            std::fprintf(stderr, "state now   %s\n", after.describe().c_str());
+        return 1;
+    }
+    std::printf("done        %s\n", r.already ? "nothing to do" : r.describe().c_str());
+    if (mode < 0 && r.changed)
+        std::printf("note        journal files kept: %llu bytes stay allocated (enable the journal again to "
+                    "reuse them)\n",
+                    (unsigned long long)r.journalBytes);
+    hfs::VolumeHealth after;
+    if ((st = hfs::assessVolume(*va.dev, va.off, after)))
+        std::printf("state now   %s\n", after.describe().c_str());
+    return st && after.clean() && after.journaled == (mode > 0) ? 0 : 1;
+}
+
 int cmdJournal(int argc, wchar_t **argv)
 {
+    for (int i = 3; i < argc; ++i)
+        if (std::wcscmp(argv[i], L"--enable") == 0 || std::wcscmp(argv[i], L"--disable") == 0)
+            return cmdJournalToggle(argc, argv);
     VolumeArgs va;
     if (!locateVolume(argc, argv, va))
         return 1;

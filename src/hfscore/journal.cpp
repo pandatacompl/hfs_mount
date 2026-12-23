@@ -7,7 +7,9 @@
 #include <map>
 #include <windows.h>
 
+#include "cow_device.h"
 #include "crc32.h"
+#include "volume.h"
 #include "endian.h"
 #include "hfs_probe.h"
 
@@ -868,6 +870,49 @@ Status restoreReplayBackup(BlockDevice &dev, const std::wstring &path, bool igno
     if (!dev.flush())
         return Status::error(Err::Io, "flush failed", dev.lastError());
     return Status::success();
+}
+
+namespace {
+
+// Opens the volume on `dev` and verifies its B-trees (catalog, extents, attributes).
+Status openAndVerifyTrees(BlockDevice &dev, uint64_t off, const VolumeOptions &opt)
+{
+    std::unique_ptr<Volume> v;
+    Status st = Volume::open(dev, off, v, opt);
+    if (st) {
+        uint64_t recs = 0;
+        const BTree *trees[] = {&v->catalog(), &v->extentsTree(), v->attributesTree()};
+        for (const BTree *t : trees)
+            if (st && t)
+                st = t->verify(&recs);
+    }
+    return st;
+}
+
+} // namespace
+
+ReplayCheck checkReplay(BlockDevice &dev, uint64_t volOffset, const ReplayPlan &plan,
+                        const VolumeOptions &opt)
+{
+    ReplayCheck r;
+    CowBlockDevice cow(dev);
+    r.after = applyReplay(cow, plan, true);
+    if (!r.after)
+        return r; // Failed
+    r.after = openAndVerifyTrees(cow, volOffset, opt);
+    if (r.after)
+        r.after = assessVolume(cow, volOffset, r.health);
+    if (r.after) {
+        r.verdict = ReplayVerdict::Sound;
+        return r;
+    }
+    if (r.after.code == Err::Io)
+        return r; // Failed
+    r.before = openAndVerifyTrees(dev, volOffset, opt);
+    if (r.before.code == Err::Io)
+        return r; // Failed
+    r.verdict = r.before ? ReplayVerdict::Breaks : ReplayVerdict::AlreadyBroken;
+    return r;
 }
 
 } // namespace hfs

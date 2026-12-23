@@ -219,6 +219,7 @@ void MainWindow::buildUi()
     m_actFormat = tools->addAction(QStringLiteral("Format partition as HFS+…"), this, &MainWindow::formatSelected);
     m_actRename = tools->addAction(QStringLiteral("Rename volume…"), this, &MainWindow::renameVolume);
     m_actRename->setShortcut(QKeySequence(Qt::Key_F2));
+    m_actJournal = tools->addAction(QStringLiteral("Enable journal…"), this, &MainWindow::toggleJournal);
     tools->addSeparator();
     m_actCheck = tools->addAction(QStringLiteral("Check volume…"), this, &MainWindow::checkSelected);
     m_actRepair = tools->addAction(QStringLiteral("Check and repair volume…"), this, &MainWindow::repairSelected);
@@ -458,6 +459,9 @@ void MainWindow::onScanFinished()
     m_sources = fresh;
     rebuildTree();
     select(sel);
+    // The selected row may be the same one with new data (e.g. clean after a repair): the
+    // banner and the buttons follow the data, not only selection changes.
+    updateActions();
     m_refreshBtn->setEnabled(true);
     int vols = 0;
     for (const SourceInfo &s : m_sources)
@@ -788,6 +792,15 @@ void MainWindow::updateActions()
                          : renameOk ? QStringLiteral("Change the volume name (label) shown in Explorer and on a Mac (F2)")
                          : m ? QStringLiteral("Not possible: mounted read-only — unmount it or mount it read-write")
                              : QStringLiteral("Not possible: ") + whyRw);
+    // Journal on / off: unmounted, clean, writable (the same conditions as a read-write mount)
+    const bool journaled = hasVol && r->vol.haveHealth && r->vol.health.journaled;
+    const bool journalOk = idle && hasVol && !m && rwOk;
+    m_actJournal->setText(journaled ? QStringLiteral("Disable journal…") : QStringLiteral("Enable journal…"));
+    m_actJournal->setEnabled(journalOk);
+    m_actJournal->setToolTip(!hasVol ? QString()
+                             : m ? QStringLiteral("Not possible: unmount the volume first")
+                             : !rwOk ? QStringLiteral("Not possible: ") + whyNotRw
+                                     : QString());
     m_letter->setEnabled(canMount && !m);
     if (!m_winFspOk)
         m_mountRo->setToolTip(QStringLiteral("WinFsp is not installed"));
@@ -1354,11 +1367,33 @@ void MainWindow::runRepair(const SourceInfo &s, const PartRow &r, const QString 
     PartRow cleanRow = r; // as it will be after the rescan
     cleanRow.vol.haveHealth = true;
     cleanRow.vol.health.attributes |= hfs::kVolUnmounted;
+    cleanRow.vol.health.attributes &= ~uint32_t(hfs::kVolInconsistent);
     cleanRow.vol.health.unmounted = true;
     cleanRow.vol.health.inconsistent = false;
     cleanRow.vol.health.journal = r.vol.health.journaled ? hfs::JournalState::Empty : hfs::JournalState::None;
+    cleanRow.vol.health.problem.clear();
     cleanRow.vol.health.lastMountedVersion = hfs::kMountVersionFsck;
     cleanRow.vol.error.clear();
+    // Show it at once (the repair checked it clean); a full rescan, which takes a while with
+    // many disks, confirms it in the background - before, the list kept showing the damaged
+    // state until that scan, started only after the question below, had finished.
+    {
+        const Selection sel = selection();
+        for (SourceInfo &src : m_sources) {
+            if (src.path.compare(s.path, Qt::CaseInsensitive) != 0)
+                continue;
+            for (PartRow &pr : src.rows)
+                if (pr.hasVolume && pr.vol.offset == r.vol.offset) {
+                    pr.vol.haveHealth = true;
+                    pr.vol.health = cleanRow.vol.health;
+                    pr.vol.error.clear();
+                }
+        }
+        rebuildTree();
+        select(sel);
+        updateActions();
+        refresh();
+    }
     const bool rwPossible = canMountRw(s, cleanRow, &rwWhy) && m_winFspOk && ownerValid();
     const auto b = QMessageBox::question(
         this, windowTitle(),
@@ -1372,9 +1407,9 @@ void MainWindow::runRepair(const SourceInfo &s, const PartRow &r, const QString 
         m_pendingRw.path = s.path;
         m_pendingRw.offset = r.vol.offset;
         m_pendingRw.active = true;
+        refresh(); // mounts after the scan (queued behind the one above if it still runs)
     }
     updateActions();
-    refresh();
 }
 
 void MainWindow::formatSelected()
@@ -1478,6 +1513,86 @@ void MainWindow::renameVolume()
     } else {
         QMessageBox box(QMessageBox::Critical, windowTitle(),
                         QStringLiteral("Could not rename the volume.\n\n") + explainFailure(m_tool->lines()),
+                        QMessageBox::Ok, this);
+        box.setDetailedText(m_tool->output());
+        box.exec();
+    }
+    updateActions();
+    refresh();
+}
+
+// Journal on / off for an unmounted clean volume: "hfsmount journal --enable|--disable --yes"
+// (journal_toggle.h). Enabling creates the journal files in free space (checked first).
+void MainWindow::toggleJournal()
+{
+    const SourceInfo *s;
+    const PartRow *r;
+    if (!current(&s, &r) || !r || !r->hasVolume || busy())
+        return;
+    const SourceInfo src = *s; // copies: a rescan during the dialog replaces m_sources
+    const PartRow row = *r;
+    if (m_mounts->find(src.path, row.vol.offset)) {
+        QMessageBox::warning(this, windowTitle(), QStringLiteral("Unmount the volume first."));
+        return;
+    }
+    QString why;
+    if (!canMountRw(src, row, &why)) {
+        QMessageBox::warning(this, windowTitle(), QStringLiteral("Cannot change the journal: %1.").arg(why));
+        return;
+    }
+    const bool enable = !(row.vol.haveHealth && row.vol.health.journaled);
+    const QString text = enable
+        ? QStringLiteral("Enable the journal on \"%1\"?\n\nThe journal files (.journal, "
+                         ".journal_info_block; 512 KiB to 512 MiB depending on the volume size) are "
+                         "created in free space, as macOS does it. Writes then go through the journal: "
+                         "a crash or an unplugged disk leaves a volume that a journal replay makes clean.")
+              .arg(row.vol.name)
+        : QStringLiteral("Disable the journal on \"%1\"?\n\nWithout a journal, a crash or an unplugged "
+                         "disk while writing leaves the volume needing a repair. The journal files stay "
+                         "and are used again when the journal is enabled.")
+              .arg(row.vol.name);
+    if (QMessageBox::question(this, windowTitle(), text, QMessageBox::Yes | QMessageBox::Cancel,
+                              QMessageBox::Cancel) != QMessageBox::Yes)
+        return;
+    if (m_mounts->find(src.path, row.vol.offset) || busy()) {
+        QMessageBox::warning(this, windowTitle(), QStringLiteral("The volume changed state meanwhile: try again."));
+        return;
+    }
+    const QString op = QStringLiteral("journal ") + rowLabel(src, row);
+    const QStringList args{QStringLiteral("journal"), src.path, QStringLiteral("-o"), QString::number(row.vol.offset),
+                           enable ? QStringLiteral("--enable") : QStringLiteral("--disable"), QStringLiteral("--yes")};
+    delete m_tool;
+    m_tool = new ToolRun(op, src.sectorSize, this);
+    QEventLoop loop;
+    connect(m_tool, &ToolRun::finished, &loop, &QEventLoop::quit);
+    m_tool->start(args);
+    updateActions();
+    loop.exec();
+    const QString done = enable ? QStringLiteral("journal enabled") : QStringLiteral("journal disabled");
+    if (m_tool->exitCode() == 0) {
+        logInfo(op, done);
+        statusBar()->showMessage(QStringLiteral("\"%1\": %2").arg(row.vol.name, done), 8000);
+        // Show the new state at once; the rescan below (slow with many disks) confirms it.
+        const Selection sel = selection();
+        for (SourceInfo &s2 : m_sources) {
+            if (s2.path.compare(src.path, Qt::CaseInsensitive) != 0)
+                continue;
+            for (PartRow &pr : s2.rows)
+                if (pr.hasVolume && pr.vol.offset == row.vol.offset && pr.vol.haveHealth) {
+                    hfs::VolumeHealth &h = pr.vol.health;
+                    h.journaled = enable;
+                    h.journal = enable ? hfs::JournalState::Empty : hfs::JournalState::None;
+                    h.attributes = enable ? (h.attributes | hfs::kVolJournaled) : (h.attributes & ~uint32_t(hfs::kVolJournaled));
+                    h.problem.clear();
+                }
+        }
+        rebuildTree();
+        select(sel);
+    } else {
+        QMessageBox box(QMessageBox::Critical, windowTitle(),
+                        QStringLiteral("Could not %1 the journal.\n\n").arg(enable ? QStringLiteral("enable")
+                                                                                   : QStringLiteral("disable")) +
+                            explainFailure(m_tool->lines()),
                         QMessageBox::Ok, this);
         box.setDetailedText(m_tool->output());
         box.exec();

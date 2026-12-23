@@ -469,6 +469,12 @@ PartitionTable readPartitionTable(BlockDevice &dev)
             else if (e.type != 0) mbrHasOther = true;
         }
 
+    // A valid MBR with real entries and no protective (0xEE) one is an MBR disk, as for
+    // Windows and Linux: a GPT left behind (the backup copy at the end of the disk survives
+    // most re-partitioning, or an MBR was rewritten by hand) must not hide the new layout.
+    const bool realMbr = haveMbr && !mbrHasEE && mbrHasOther;
+    bool staleGpt = false;
+
     // 1) GPT, trying plausible LBA sizes.
     std::vector<uint32_t> sizes = {dev.sectorSize()};
     for (uint32_t s : {512u, 4096u})
@@ -502,6 +508,10 @@ PartitionTable readPartitionTable(BlockDevice &dev)
         }
         if (st != GptStatus::Ok)
             continue;
+        if (realMbr) {
+            staleGpt = true;
+            break;
+        }
 
         t.scheme = PartScheme::Gpt;
         t.sectorSize = ss;
@@ -533,7 +543,9 @@ PartitionTable readPartitionTable(BlockDevice &dev)
         t.hybridMbr = haveMbr && mbrHasEE && mbrHasOther;
         return t;
     }
-    if (sawGptSignature)
+    if (staleGpt)
+        t.warnings.push_back("a GPT is also present but ignored: the MBR has no protective (0xEE) entry");
+    else if (sawGptSignature && !realMbr)
         t.warnings.push_back("GPT signature found but unusable (" + primaryWhy + ")");
 
     // 2) Apple Partition Map (PowerPC-era disks, some .dmg/.cdr images).

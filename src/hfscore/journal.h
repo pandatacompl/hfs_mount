@@ -227,4 +227,26 @@ Status readReplayBackup(const std::wstring &path, BackupInfo &out);
 Status restoreReplayBackup(BlockDevice &dev, const std::wstring &path,
                            bool ignoreSizeMismatch = false, BackupInfo *info = nullptr);
 
+struct VolumeOptions;
+
+// Virtual replay of `plan` (onto a copy-on-write layer, nothing is written) and a check of the
+// result: the volume must open and its B-trees verify.
+enum class ReplayVerdict
+{
+    Sound,         // the replayed volume checks out
+    AlreadyBroken, // it does not, but the B-trees were just as broken before the replay:
+                   // the journal does not cause it and cannot repair it (repair must follow)
+    Breaks,        // the volume was sound before, the replay would break it
+    Failed,        // the replay did not apply, or a read error
+};
+struct ReplayCheck
+{
+    ReplayVerdict verdict = ReplayVerdict::Failed;
+    Status        after;  // the replayed volume (ok = verdict Sound)
+    Status        before; // the volume as on disk (only set unless Sound)
+    VolumeHealth  health; // of the replayed volume, when Sound
+};
+ReplayCheck checkReplay(BlockDevice &dev, uint64_t volOffset, const ReplayPlan &plan,
+                        const VolumeOptions &opt);
+
 } // namespace hfs

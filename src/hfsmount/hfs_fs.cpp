@@ -3,6 +3,7 @@
 #include "winfsp_mingw.h"
 
 #include <sddl.h>
+#include <shlobj.h>
 
 #include <algorithm>
 #include <atomic>
@@ -1693,6 +1694,113 @@ BOOL WINAPI CtrlHandler(DWORD type)
     return TRUE;
 }
 
+// The program runs elevated (raw disk access), so WinFsp defines the drive letter in the
+// elevated token's logon session, and a normal (non-elevated) Explorer does not see it. Define
+// the same letter in the shell's own session too: impersonate the token of the running
+// Explorer (same user, lower rights) and call DefineDosDevice. Best effort: every failure
+// only leaves the old behaviour (the drive is visible to elevated programs).
+class ShellDriveLink {
+public:
+    ~ShellDriveLink() { remove(); }
+
+    void add(const std::wstring &mountPoint)
+    {
+        if (mountPoint.size() != 2 || mountPoint[1] != L':' || !iswalpha(mountPoint[0]))
+            return;
+        wchar_t target[1024];
+        if (!QueryDosDeviceW(mountPoint.c_str(), target, 1024))
+            return;
+        HANDLE shell = shellToken();
+        if (!shell)
+            return;
+        if (sameSession(shell)) { // not split (UAC off, or Explorer elevated too)
+            CloseHandle(shell);
+            return;
+        }
+        const bool ok = define(shell, mountPoint, target, false);
+        CloseHandle(shell);
+        if (!ok) {
+            std::fprintf(stderr, "note: could not make %ls visible to the non-elevated shell: win32 %lu\n",
+                         mountPoint.c_str(), GetLastError());
+            return;
+        }
+        m_point = mountPoint;
+        m_target = target;
+        SHChangeNotify(SHCNE_DRIVEADD, SHCNF_PATHW, mountPoint.c_str(), nullptr);
+        std::printf("drive %ls also defined for the non-elevated shell\n", mountPoint.c_str());
+    }
+
+    void remove()
+    {
+        if (m_point.empty())
+            return;
+        if (HANDLE shell = shellToken()) {
+            define(shell, m_point, m_target.c_str(), true);
+            CloseHandle(shell);
+        }
+        SHChangeNotify(SHCNE_DRIVEREMOVED, SHCNF_PATHW, m_point.c_str(), nullptr);
+        m_point.clear();
+    }
+
+private:
+    // Primary token of the shell process (Explorer's window owner) as an impersonation token.
+    static HANDLE shellToken()
+    {
+        HWND w = GetShellWindow();
+        DWORD pid = 0;
+        if (!w || !GetWindowThreadProcessId(w, &pid) || !pid)
+            return nullptr;
+        HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!p)
+            return nullptr;
+        HANDLE tok = nullptr, dup = nullptr;
+        if (OpenProcessToken(p, TOKEN_DUPLICATE | TOKEN_QUERY, &tok)) {
+            DuplicateTokenEx(tok, TOKEN_IMPERSONATE | TOKEN_QUERY, nullptr, SecurityImpersonation,
+                             TokenImpersonation, &dup);
+            CloseHandle(tok);
+        }
+        CloseHandle(p);
+        return dup;
+    }
+
+    static bool luid(HANDLE tok, LUID &out)
+    {
+        TOKEN_STATISTICS ts;
+        DWORD n = 0;
+        if (!GetTokenInformation(tok, TokenStatistics, &ts, sizeof ts, &n))
+            return false;
+        out = ts.AuthenticationId;
+        return true;
+    }
+
+    static bool sameSession(HANDLE shell)
+    {
+        HANDLE me = nullptr;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &me))
+            return true;
+        LUID a{}, b{};
+        const bool ok = luid(me, a) && luid(shell, b);
+        CloseHandle(me);
+        return !ok || (a.LowPart == b.LowPart && a.HighPart == b.HighPart);
+    }
+
+    static bool define(HANDLE shell, const std::wstring &point, const wchar_t *target, bool remove)
+    {
+        if (!SetThreadToken(nullptr, shell))
+            return false;
+        DWORD flags = DDD_RAW_TARGET_PATH;
+        if (remove)
+            flags |= DDD_REMOVE_DEFINITION | DDD_EXACT_MATCH_ON_REMOVE;
+        const bool ok = DefineDosDeviceW(flags, point.c_str(), target) != FALSE;
+        const DWORD err = GetLastError();
+        RevertToSelf();
+        SetLastError(err);
+        return ok;
+    }
+
+    std::wstring m_point, m_target;
+};
+
 } // namespace
 
 int runHfsMount(const hfs::Volume &vol, const HfsMountOptions &opt, hfs::VolumeWriter *writer)
@@ -1824,6 +1932,9 @@ int runHfsMount(const hfs::Volume &vol, const HfsMountOptions &opt, hfs::VolumeW
                 opt.timeoutSec ? "Auto-unmount on timeout." : "Ctrl+C to unmount.");
     std::fflush(stdout);
 
+    ShellDriveLink shellLink;
+    shellLink.add(FspFileSystemMountPoint(fs) ? FspFileSystemMountPoint(fs) : L"");
+
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_doneEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     SetConsoleCtrlHandler(CtrlHandler, TRUE);
@@ -1888,6 +1999,7 @@ int runHfsMount(const hfs::Volume &vol, const HfsMountOptions &opt, hfs::VolumeW
 
     std::printf("unmounting\n");
     std::fflush(stdout);
+    shellLink.remove();
     FspFileSystemStopDispatcher(fs);
     FspFileSystemDelete(fs);
     if (extStop)

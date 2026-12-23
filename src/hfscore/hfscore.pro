@@ -32,6 +32,7 @@ HEADERS += \
     decmpfs.h \
     journal.h \
     journal_write.h \
+    journal_toggle.h \
     cow_device.h \
     txn_device.h \
     allocator.h \
@@ -67,6 +68,7 @@ SOURCES += \
     decmpfs.cpp \
     journal.cpp \
     journal_write.cpp \
+    journal_toggle.cpp \
     cow_device.cpp \
     txn_device.cpp \
     btree_write.cpp \

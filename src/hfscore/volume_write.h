@@ -151,6 +151,11 @@ public:
     // Volume name (label) = the root folder's catalog name: 1..255 UTF-16 units after
     // decomposition; same name -> no-op. volume().volumeName() reflects it afterwards.
     Status setVolumeName(const std::u16string &name);
+    // Enabling the journal (journal_toggle.h), unjournaled volumes only: ".journal_info_block"
+    // (1 block) and ".journal" (journalBytes, a multiple of the block size) in the root folder,
+    // as newfs writes them, in ONE contiguous run (info block first). Their content is not
+    // written. Exists if either name is taken; NoSpace without a free run that long.
+    Status createJournalFiles(uint64_t journalBytes, uint32_t &infoBlock, uint32_t &journalStart);
     // Removes an open-unlinked file (remove(..., busy)) once it is closed; no-op otherwise.
     Status removeOrphan(uint32_t cnid);
     bool   isOrphan(uint32_t cnid) const { return m_orphans.count(cnid) != 0; }

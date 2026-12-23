@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "endian.h"
+#include "format.h"
 #include "hfs_probe.h"
 #include "journal.h"
 #include "unicode.h"
@@ -760,6 +761,8 @@ Status VolumeWriter::createImpl(uint32_t parentID, const std::u16string &name, b
         return Status::error(Err::NotDir, "");
     if (parentID == m_vol->privateDataFolder() || parentID == m_vol->privateDirDataFolder())
         return Status::error(Err::Denied, "inside a metadata folder");
+    if (isMetadataName(parentID, n))
+        return Status::error(Err::Denied, "reserved name");
     const std::vector<uint8_t> key = catalogKey(parentID, n);
     std::vector<uint8_t> tmp;
     st = getRecord(key, tmp);
@@ -1233,6 +1236,8 @@ Status VolumeWriter::link(uint32_t cnid, uint32_t newParentID, const std::u16str
         const uint32_t pd = m_vol->privateDataFolder(), pdd = m_vol->privateDirDataFolder();
         if (newParentID == pd || newParentID == pdd)
             return Status::error(Err::Denied, "inside a metadata folder");
+        if (isMetadataName(newParentID, n))
+            return Status::error(Err::Denied, "reserved name");
         const std::vector<uint8_t> nkey = catalogKey(newParentID, n);
         std::vector<uint8_t> tmp;
         st = getRecord(nkey, tmp);
@@ -1355,6 +1360,8 @@ Status VolumeWriter::rename(uint32_t cnid, uint32_t newParentID, const std::u16s
             return Status::error(Err::NotDir, "");
         if (newParentID == pd || newParentID == pdd)
             return Status::error(Err::Denied, "into a metadata folder");
+        if (isMetadataName(newParentID, n))
+            return Status::error(Err::Denied, "reserved name");
         if (e.folder) {
             uint32_t p = newParentID;
             for (int guard = 0; p != kRootFolderID && p >= kRootFolderID; ++guard) {
@@ -1434,6 +1441,68 @@ Status VolumeWriter::setVolumeName(const std::u16string &name)
     if (st)
         m_vol->m_volumeName = n;
     return st;
+}
+
+Status VolumeWriter::createJournalFiles(uint64_t journalBytes, uint32_t &infoBlock,
+                                        uint32_t &journalStart)
+{
+    if (m_journal || m_unjGroup)
+        return Status::error(Err::Denied, "journal files: only on an unjournaled volume written directly");
+    const uint32_t bs = vh().blockSize;
+    if (!journalBytes || journalBytes % bs || journalBytes / bs >= 0xFFFFFFFFull)
+        return Status::error(Err::Invalid, fmt("journal of %llu bytes (a multiple of the block size %llu)",
+                                               journalBytes, bs));
+    const uint32_t jblocks = uint32_t(journalBytes / bs);
+    return run("create journal files", [&]() -> Status {
+        const std::u16string jn = u".journal", ji = u".journal_info_block";
+        for (const std::u16string *n : {&jn, &ji}) {
+            std::vector<uint8_t> tmp;
+            Status st = getRecord(catalogKey(kRootFolderID, *n), tmp);
+            if (st)
+                return Status::error(Err::Exists, "/" + toUtf8(*n) + " exists");
+            if (st.code != Err::NotFound)
+                return st;
+        }
+        std::vector<ExtentDescriptor> ext;
+        Status st = m_alloc.allocate(jblocks + 1, 0, ext, true);
+        if (!st)
+            return st;
+        if (ext.size() != 1 || ext[0].blockCount != jblocks + 1)
+            return Status::error(Err::Corrupt, "contiguous allocation returned a fragmented run");
+        const uint32_t jib = ext[0].startBlock, jstart = jib + 1;
+        uint32_t jnCnid = 0, jiCnid = 0;
+        if (!(st = allocCnid(jnCnid)) || !(st = allocCnid(jiCnid)))
+            return st;
+        const uint32_t now = macNow();
+        BTree &cat = *m_vol->m_catalog;
+        struct One
+        {
+            const std::u16string *name;
+            uint32_t cnid, start, blocks;
+            uint64_t bytes;
+        } files[2] = {{&jn, jnCnid, jstart, jblocks, journalBytes}, {&ji, jiCnid, jib, 1, bs}};
+        for (const One &f : files) {
+            const std::vector<uint8_t> key = catalogKey(kRootFolderID, *f.name);
+            const std::vector<uint8_t> rec = journalFileRecord(f.cnid, now, f.start, f.blocks, f.bytes);
+            if (!(st = cat.insert(key.data(), key.size(), rec.data(), rec.size())))
+                return st;
+            const std::vector<uint8_t> tkey = catalogKey(f.cnid, std::u16string());
+            const std::vector<uint8_t> thr = threadRecord(false, kRootFolderID, *f.name);
+            st = cat.insert(tkey.data(), tkey.size(), thr.data(), thr.size());
+            if (st.code == Err::Exists)
+                return Status::error(Err::Corrupt, "thread record for new CNID " + std::to_string(f.cnid) +
+                                                       " already exists (nextCatalogID wrong?)");
+            if (!st)
+                return st;
+        }
+        if (!(st = touchFolder(kRootFolderID, 2, 0, now)))
+            return st;
+        vh().fileCount += 2;
+        m_vhDirty = true;
+        infoBlock = jib;
+        journalStart = jstart;
+        return Status::success();
+    });
 }
 
 // ---------------------------------------------------------------- forks

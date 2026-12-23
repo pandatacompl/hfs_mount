@@ -22,5 +22,5 @@ SOURCES += \
 
 RC_FILE = hfsmount.rc
 
-LIBS += -L$$DESTDIR_LIB -lhfscore -lcodecs -lsetupapi -ladvapi32
+LIBS += -L$$DESTDIR_LIB -lhfscore -lcodecs -lsetupapi -ladvapi32 -lshell32
 PRE_TARGETDEPS += $$DESTDIR_LIB/libhfscore.a $$DESTDIR_LIB/libcodecs.a
