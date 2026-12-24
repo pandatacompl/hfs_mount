@@ -47,7 +47,7 @@ LOGS
 LICENSE
   Copyright (C) 2026 Pandata Sp. z o.o. Free software under the GNU GPL version 3 or
   later, without any warranty (licenses\pandata-hfsmount-LICENSE.txt). Source code is offered
-  where the program is downloaded: https://pandata.com.pl
+  where the program is downloaded: https://www.pandata.com.pl
   WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos
   https://github.com/winfsp/winfsp
 

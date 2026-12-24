@@ -98,7 +98,7 @@ void showAboutDialog(QWidget *parent)
                        "Copyright &copy; 2026 %1<br>"
                        "Free software under the GNU General Public License, version 3 or later, "
                        "without any warranty. Source code is offered where the program is "
-                       "downloaded: <a href=\"https://pandata.com.pl\">pandata.com.pl</a>.<br><br>"
+                       "downloaded: <a href=\"https://www.pandata.com.pl\">www.pandata.com.pl</a>.<br><br>"
                        "WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos<br>"
                        "<a href=\"https://github.com/winfsp/winfsp\">https://github.com/winfsp/winfsp</a><br><br>"
                        "Licenses of this program and of third-party components: "

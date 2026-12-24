@@ -9,7 +9,7 @@ Qt 5.14.2 with MinGW 7.3.0 (x86_64), WinFsp 2.x with the "Developer" feature.
     .\build.ps1               # release build into build\
     .\build.ps1 -Installer    # installer (needs NSIS)
 
-Developed by PANDATA, https://pandata.com.pl
+Developed by PANDATA, https://www.pandata.com.pl
 
 ## License
 

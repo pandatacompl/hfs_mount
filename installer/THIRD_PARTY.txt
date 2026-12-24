@@ -13,7 +13,7 @@ of the GNU General Public License as published by the Free Software Foundation, 
 version 3 of the License, or (at your option) any later version. It is distributed
 WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
 FOR A PARTICULAR PURPOSE. License: pandata-hfsmount-LICENSE.txt. Source code is offered where
-the program is downloaded: https://pandata.com.pl
+the program is downloaded: https://www.pandata.com.pl
 
 WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos
 https://github.com/winfsp/winfsp
