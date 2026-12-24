@@ -71,7 +71,7 @@
      class="pupil"
      cx="18.121368"
      cy="28.240753"
-     r="2.5"
+     r="3.3"
      id="circle16" />
   <!-- right eye — black fill + white pupil -->
   <path
@@ -82,7 +82,7 @@
      class="pupil"
      cx="41.821365"
      cy="27.840755"
-     r="2.5"
+     r="3.3"
      id="circle20" />
   <!-- Black disk stack badge (bottom-right) -->
 </svg>
