@@ -2,7 +2,7 @@ include(../../common.pri)
 
 TEMPLATE = app
 QT      += widgets concurrent
-TARGET   = hfsgui
+TARGET   = pandata-hfsgui
 DESTDIR  = $$DESTDIR_BIN
 
 HEADERS += \
@@ -33,10 +33,10 @@ SOURCES += \
 RESOURCES += theme.qrc
 
 # UAC: requireAdministrator (raw device access). Manifest embedded via resource script.
-RC_FILE = hfsgui.rc
-OTHER_FILES += hfsgui.manifest
+RC_FILE = pandata-hfsgui.rc
+OTHER_FILES += pandata-hfsgui.manifest
 
-# Mounting itself runs in hfsmount.exe processes (next to hfsgui.exe); the GUI links hfscore
+# Mounting itself runs in pandata-hfsmount.exe processes (next to pandata-hfsgui.exe); the GUI links hfscore
 # only for read-only scanning (disks, partition tables, volume state).
 LIBS += -L$$DESTDIR_LIB -lhfscore -lcodecs -lsetupapi -luser32
 PRE_TARGETDEPS += $$DESTDIR_LIB/libhfscore.a $$DESTDIR_LIB/libcodecs.a

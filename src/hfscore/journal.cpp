@@ -256,14 +256,14 @@ std::string VolumeHealth::describe() const
     if (clean())
         s += " -> clean";
     else if (writtenUnjournaled())
-        s += " -> dirty: written by hfsmount without journal and not unmounted cleanly, "
-             "needs a repair (hfsmount repair)";
+        s += " -> dirty: written by pandata-hfsmount without journal and not unmounted cleanly, "
+             "needs a repair (pandata-hfsmount repair)";
     else if (inconsistent)
-        s += " -> dirty: needs a repair (hfsmount repair; journal replay does not clear the inconsistent flag)";
+        s += " -> dirty: needs a repair (pandata-hfsmount repair; journal replay does not clear the inconsistent flag)";
     else if (replayable())
         s += " -> dirty: read-only until the journal is replayed";
     else if (!journaled)
-        s += " -> dirty: no journal, needs a repair (hfsmount repair)";
+        s += " -> dirty: no journal, needs a repair (pandata-hfsmount repair)";
     else
         s += " -> dirty: read-only";
     return s;

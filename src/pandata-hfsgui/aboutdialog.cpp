@@ -32,7 +32,7 @@ struct LicenseEntry
 // Same set as the installer's licenses\ folder (build.ps1, installer/THIRD_PARTY.txt).
 const LicenseEntry kLicenses[] = {
     {"Overview (third-party components)", ":/licenses/THIRD_PARTY.txt"},
-    {"HFS+ for Windows — GNU GPL v3", ":/licenses/hfsmount-LICENSE.txt"},
+    {"Pandata HFS Mount — GNU GPL v3", ":/licenses/pandata-hfsmount-LICENSE.txt"},
     {"WinFsp 2.2 — GPLv3 with FLOSS exception", ":/licenses/WinFsp-License.txt"},
     {"Qt 5.14.2 — GNU LGPL v3 / GPL v3", ":/licenses/Qt-LICENSE.txt"},
     {"zlib — zlib license", ":/licenses/zlib-LICENSE.txt"},
@@ -65,7 +65,7 @@ QString readResource(const char *path)
 void showAboutDialog(QWidget *parent)
 {
     QDialog dlg(parent);
-    dlg.setWindowTitle(QStringLiteral("About HFS+ for Windows"));
+    dlg.setWindowTitle(QStringLiteral("About Pandata HFS Mount"));
     auto *lay = new QVBoxLayout(&dlg);
     lay->setContentsMargins(18, 16, 18, 14);
     lay->setSpacing(10);
@@ -76,10 +76,10 @@ void showAboutDialog(QWidget *parent)
     logo->setPixmap(QIcon(QStringLiteral(":/icon/icon_128.png")).pixmap(72, 72));
     head->addWidget(logo, 0, Qt::AlignTop);
     auto *headText = new QVBoxLayout;
-    auto *title = new QLabel(QStringLiteral("HFS+ for Windows"));
+    auto *title = new QLabel(QStringLiteral("Pandata HFS Mount"));
     title->setObjectName(QStringLiteral("aboutTitle"));
     headText->addWidget(title);
-    headText->addWidget(new QLabel(QStringLiteral("Version " HFSMOUNT_VERSION_STR)));
+    headText->addWidget(new QLabel(QStringLiteral("Version " PANDATA_HFSMOUNT_VERSION_STR)));
     headText->addStretch(1);
     head->addLayout(headText, 1);
     lay->addLayout(head);
@@ -132,7 +132,7 @@ void showLicensesDialog(QWidget *parent)
     dlg.setWindowTitle(QStringLiteral("Licenses"));
     auto *lay = new QVBoxLayout(&dlg);
     lay->setContentsMargins(14, 12, 14, 12);
-    auto *intro = new QLabel(QStringLiteral("HFS+ for Windows \u00a9 %1 contains or uses the following "
+    auto *intro = new QLabel(QStringLiteral("Pandata HFS Mount \u00a9 %1 contains or uses the following "
                                             "third-party software. Select a component to read its license.")
                                  .arg(QString::fromUtf8(kCompany)));
     intro->setWordWrap(true);

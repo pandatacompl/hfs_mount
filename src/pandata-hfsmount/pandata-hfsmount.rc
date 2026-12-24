@@ -2,11 +2,11 @@
 #include "../hfscore/version.h"
 
 // exe icon: assets/icon, made by tools/gen/make_icon.py
-IDI_APPICON ICON "../../assets/icon/hfsmount.ico"
+IDI_APPICON ICON "../../assets/icon/pandata-hfsmount.ico"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     HFSMOUNT_VERSION_MAJOR,HFSMOUNT_VERSION_MINOR,HFSMOUNT_VERSION_PATCH,0
-PRODUCTVERSION  HFSMOUNT_VERSION_MAJOR,HFSMOUNT_VERSION_MINOR,HFSMOUNT_VERSION_PATCH,0
+FILEVERSION     PANDATA_HFSMOUNT_VERSION_MAJOR,PANDATA_HFSMOUNT_VERSION_MINOR,PANDATA_HFSMOUNT_VERSION_PATCH,0
+PRODUCTVERSION  PANDATA_HFSMOUNT_VERSION_MAJOR,PANDATA_HFSMOUNT_VERSION_MINOR,PANDATA_HFSMOUNT_VERSION_PATCH,0
 FILEOS          VOS_NT_WINDOWS32
 FILETYPE        VFT_APP
 BEGIN
@@ -17,10 +17,10 @@ BEGIN
             VALUE "CompanyName",      "Pandata Sp. z o.o."
             VALUE "FileDescription",  "HFS+ mount for Windows (command line, WinFsp host)"
             VALUE "LegalCopyright",   "(C) 2026 Pandata Sp. z o.o. GNU GPL v3 or later."
-            VALUE "FileVersion",      HFSMOUNT_VERSION_STR
-            VALUE "OriginalFilename", "hfsmount.exe"
-            VALUE "ProductName",      "hfsmount"
-            VALUE "ProductVersion",   HFSMOUNT_VERSION_STR
+            VALUE "FileVersion",      PANDATA_HFSMOUNT_VERSION_STR
+            VALUE "OriginalFilename", "pandata-hfsmount.exe"
+            VALUE "ProductName",      "Pandata HFS Mount"
+            VALUE "ProductVersion",   PANDATA_HFSMOUNT_VERSION_STR
         END
     END
     BLOCK "VarFileInfo"

@@ -1,4 +1,4 @@
-HFS Mount for Windows — attach HFS+ / HFSX (Mac OS Extended) volumes with a journal
+Pandata HFS Mount for Windows — attach HFS+ / HFSX (Mac OS Extended) volumes with a journal
 as a regular drive with a letter: read and write from any program.
 
 EXPERIMENTAL SOFTWARE - USE AT YOUR OWN RISK
@@ -11,7 +11,7 @@ The program is not digitally signed: Windows SmartScreen shows a warning.
 GETTING STARTED
   On the first start the program asks you to accept these terms; "Exit" closes it.
 
-  Start -> HFS Mount (hfsgui.exe). The program asks for administrator rights (UAC):
+  Start -> Pandata HFS Mount (pandata-hfsgui.exe). The program asks for administrator rights (UAC):
   it needs direct disk access.
 
   1. Pick an HFS+ volume on a disk in the list, or open an image (.img .dd uncompressed .dmg ...).
@@ -36,17 +36,17 @@ IMPORTANT
   * Owner of new files by default 501:80 (the first Mac user : admin).
 
 COMMAND LINE
-  hfsmount.exe (in the program folder) does the same from a console: hfsmount scan all,
-  hfsmount mount <image|diskN> [-m X:] [--rw], hfsmount check, replay, format ...
-  Command list: hfsmount.exe without parameters.
+  pandata-hfsmount.exe (in the program folder) does the same from a console: pandata-hfsmount scan all,
+  pandata-hfsmount mount <image|diskN> [-m X:] [--rw], pandata-hfsmount check, replay, format ...
+  Command list: pandata-hfsmount.exe without parameters.
 
 LOGS
-  %LOCALAPPDATA%\Pandata\hfsmount\logs\hfsgui.log (Tools -> Open log folder).
+  %LOCALAPPDATA%\Pandata\hfsmount\logs\pandata-hfsgui.log (Tools -> Open log folder).
   Journal replay backups: %LOCALAPPDATA%\Pandata\hfsmount\replay-backups.
 
 LICENSE
   Copyright (C) 2026 Pandata Sp. z o.o. Free software under the GNU GPL version 3 or
-  later, without any warranty (licenses\hfsmount-LICENSE.txt). Source code is offered
+  later, without any warranty (licenses\pandata-hfsmount-LICENSE.txt). Source code is offered
   where the program is downloaded: https://pandata.com.pl
   WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos
   https://github.com/winfsp/winfsp

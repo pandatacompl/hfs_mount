@@ -1,14 +1,14 @@
 ﻿; HFS+ mount for Windows - installer (stage 10). Built by `.\build.ps1 -Installer`:
 ;   makensis /DVERSION=x.y.z /DVERSION_STR=... /DSTAGE=<dir> /DWINFSP_MSI=<msi> /DWINFSP_VERSION=2.2.26323
-;            /DOUTFILE=<setup.exe> installer\hfsmount.nsi
+;            /DOUTFILE=<setup.exe> installer\pandata-hfsmount.nsi
 ; STAGE holds exactly what is installed (exe, Qt runtime, plugins, licenses, README.txt).
 ;
 ; - per-machine, %ProgramFiles%\Pandata\HFS Mount, administrator rights
 ; - WinFsp: the bundled MSI (signed by Navimatics) is installed when WinFsp is missing or older
 ;   than WINFSP_VERSION; a newer one is left alone. The uninstaller never removes WinFsp (other
 ;   programs may use it) - it says so.
-; - Start menu shortcut to hfsgui.exe (asks for elevation itself, manifest), optional desktop one
-; - refuses to install / uninstall while hfsgui.exe or hfsmount.exe run (a mounted volume)
+; - Start menu shortcut to pandata-hfsgui.exe (asks for elevation itself, manifest), optional desktop one
+; - refuses to install / uninstall while pandata-hfsgui.exe or pandata-hfsmount.exe run (a mounted volume)
 
 Unicode true
 ManifestDPIAware true
@@ -24,7 +24,7 @@ SetCompressor /SOLID lzma
   !error "VERSION not defined (use build.ps1 -Installer)"
 !endif
 
-!define PRODUCT     "HFS Mount"
+!define PRODUCT     "Pandata HFS Mount"
 !define PUBLISHER   "Pandata Sp. z o.o."
 !define REGKEY      "Software\Microsoft\Windows\CurrentVersion\Uninstall\PandataHfsMount"
 
@@ -49,9 +49,9 @@ VIAddVersionKey /LANG=1033 "ProductVersion" "${VERSION_STR}"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "(c) ${PUBLISHER}"
 
 !define MUI_ABORTWARNING
-!define MUI_ICON   "${__FILEDIR__}\..\assets\icon\hfsmount.ico"
-!define MUI_UNICON "${__FILEDIR__}\..\assets\icon\hfsmount.ico"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\hfsgui.exe"
+!define MUI_ICON   "${__FILEDIR__}\..\assets\icon\pandata-hfsmount.ico"
+!define MUI_UNICON "${__FILEDIR__}\..\assets\icon\pandata-hfsmount.ico"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\pandata-hfsgui.exe"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
 !define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\README.txt"
 !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
@@ -67,10 +67,10 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "(c) ${PUBLISHER}"
 
 !insertmacro MUI_LANGUAGE "English"
 
-LangString S_Main      ${LANG_ENGLISH} "HFS Mount (required)"
+LangString S_Main      ${LANG_ENGLISH} "Pandata HFS Mount (required)"
 LangString S_WinFsp    ${LANG_ENGLISH} "WinFsp ${WINFSP_VERSION} (file system driver)"
 LangString S_Desktop   ${LANG_ENGLISH} "Desktop shortcut"
-LangString M_Running   ${LANG_ENGLISH} "HFS Mount is running (hfsgui.exe / hfsmount.exe). Unmount the volumes and close it, then press Retry."
+LangString M_Running   ${LANG_ENGLISH} "Pandata HFS Mount is running (pandata-hfsgui.exe / pandata-hfsmount.exe). Unmount the volumes and close it, then press Retry."
 LangString M_64        ${LANG_ENGLISH} "64-bit Windows 10 or 11 is required."
 LangString M_WinFspNew ${LANG_ENGLISH} "WinFsp $0 is installed (same or newer than the bundled one): kept."
 LangString M_WinFspErr ${LANG_ENGLISH} "WinFsp setup ended with code $0. Volumes cannot be mounted without WinFsp: install it manually (winfsp.dev)."
@@ -79,11 +79,11 @@ LangString M_UnWinFsp  ${LANG_ENGLISH} "WinFsp was not removed (other programs m
 
 ; ---------------------------------------------------------------- helpers
 
-; Retry/cancel while hfsgui.exe or hfsmount.exe from anywhere run (tasklist: no plugin needed).
+; Retry/cancel while pandata-hfsgui.exe or pandata-hfsmount.exe from anywhere run (tasklist: no plugin needed).
 !macro WaitNotRunning un
 Function ${un}WaitNotRunning
   retry:
-    nsExec::ExecToStack 'cmd /c tasklist /FI "IMAGENAME eq hfsgui.exe" /NH | find /I "hfsgui.exe" >nul || tasklist /FI "IMAGENAME eq hfsmount.exe" /NH | find /I "hfsmount.exe" >nul'
+    nsExec::ExecToStack 'cmd /c tasklist /FI "IMAGENAME eq pandata-hfsgui.exe" /NH | find /I "pandata-hfsgui.exe" >nul || tasklist /FI "IMAGENAME eq pandata-hfsmount.exe" /NH | find /I "pandata-hfsmount.exe" >nul'
     Pop $0
     Pop $1
     ${If} $0 == 0
@@ -135,7 +135,7 @@ Section "!$(S_Main)" SecMain
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
   CreateDirectory "$SMPROGRAMS\${PRODUCT}"
-  CreateShortcut "$SMPROGRAMS\${PRODUCT}\${PRODUCT}.lnk" "$INSTDIR\hfsgui.exe"
+  CreateShortcut "$SMPROGRAMS\${PRODUCT}\${PRODUCT}.lnk" "$INSTDIR\pandata-hfsgui.exe"
   CreateShortcut "$SMPROGRAMS\${PRODUCT}\README.lnk" "$INSTDIR\README.txt"
   CreateShortcut "$SMPROGRAMS\${PRODUCT}\Uninstall.lnk" "$INSTDIR\uninstall.exe"
 
@@ -143,7 +143,7 @@ Section "!$(S_Main)" SecMain
   WriteRegStr HKLM "${REGKEY}" "DisplayVersion" "${VERSION_STR}"
   WriteRegStr HKLM "${REGKEY}" "Publisher" "${PUBLISHER}"
   WriteRegStr HKLM "${REGKEY}" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKLM "${REGKEY}" "DisplayIcon" "$INSTDIR\hfsgui.exe"
+  WriteRegStr HKLM "${REGKEY}" "DisplayIcon" "$INSTDIR\pandata-hfsgui.exe"
   WriteRegStr HKLM "${REGKEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKLM "${REGKEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
   WriteRegDWORD HKLM "${REGKEY}" "NoModify" 1
@@ -175,7 +175,7 @@ Section "$(S_WinFsp)" SecWinFsp
 SectionEnd
 
 Section /o "$(S_Desktop)" SecDesktop
-  CreateShortcut "$DESKTOP\${PRODUCT}.lnk" "$INSTDIR\hfsgui.exe"
+  CreateShortcut "$DESKTOP\${PRODUCT}.lnk" "$INSTDIR\pandata-hfsgui.exe"
 SectionEnd
 
 
@@ -184,8 +184,8 @@ Section "Uninstall"
   Delete "$DESKTOP\${PRODUCT}.lnk"
   RMDir /r "$SMPROGRAMS\${PRODUCT}"
   ; only what the installer put there (the logs live in %LOCALAPPDATA%, replay backups too)
-  Delete "$INSTDIR\hfsgui.exe"
-  Delete "$INSTDIR\hfsmount.exe"
+  Delete "$INSTDIR\pandata-hfsgui.exe"
+  Delete "$INSTDIR\pandata-hfsmount.exe"
   Delete "$INSTDIR\*.dll"
   Delete "$INSTDIR\README.txt"
   RMDir /r "$INSTDIR\platforms"

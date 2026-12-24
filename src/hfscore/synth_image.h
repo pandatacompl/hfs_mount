@@ -1,5 +1,5 @@
 #pragma once
-// Synthetic test images for stage 11 (unit tests, hfs_fuzz seeds, `hfsmount make-test-image`).
+// Synthetic test images for stage 11 (unit tests, hfs_fuzz seeds, `pandata-hfsmount make-test-image`).
 // They follow the published format descriptions the readers follow too, so they prove the
 // readers consistent and robust, NOT compatible with Apple: images made on a Mac are the
 // proof (docs/stage11.md). UDIF images are additionally cross-checked with 7-Zip.

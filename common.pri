@@ -18,5 +18,5 @@ DESTDIR_LIB = $$BUILD_DIR/lib
 
 INCLUDEPATH += $$ROOT_DIR/src
 # Without it qmake does not see "hfscore/x.h" includes as dependencies: a changed hfscore header
-# left hfsmount / test objects stale (class layout mismatch -> crashes).
+# left pandata-hfsmount / test objects stale (class layout mismatch -> crashes).
 DEPENDPATH  += $$ROOT_DIR/src

@@ -58,7 +58,7 @@ enum Col { ColName, ColSize, ColVolume, ColFormat, ColState, ColMount, ColCount 
 // GUID_DEVINTERFACE_DISK {53F56307-B6BF-11D0-94F2-00A0C91EFB8B}
 const GUID kDiskInterface = {0x53f56307, 0xb6bf, 0x11d0, {0x94, 0xf2, 0x00, 0xa0, 0xc9, 0x1e, 0xfb, 0x8b}};
 
-// Organization / application names of the QApplication (main.cpp: Pandata / hfsmount;
+// Organization / application names of the QApplication (main.cpp: Pandata / pandata-hfsmount;
 // tests use their own).
 QSettings settings() { return QSettings(); }
 
@@ -79,7 +79,7 @@ bool writing(const MountManager::Mount &m) { return m.req.rw && !m.writeFailed; 
 
 MainWindow::MainWindow(const QStringList &extraImages, QWidget *parent) : QMainWindow(parent)
 {
-    setWindowTitle(QStringLiteral("HFS+ for Windows " HFSMOUNT_VERSION_STR));
+    setWindowTitle(QStringLiteral("Pandata HFS Mount " PANDATA_HFSMOUNT_VERSION_STR));
     m_mounts = new MountManager(this);
     m_guard = new RemovalGuard(this);
     m_rescanTimer = new QTimer(this);
@@ -185,7 +185,7 @@ MainWindow::MainWindow(const QStringList &extraImages, QWidget *parent) : QMainW
         logError(QStringLiteral("start"), QStringLiteral("WinFsp is not installed: mounting is unavailable"));
 
     restoreGeometry(st.value(QStringLiteral("geometry")).toByteArray());
-    logInfo(QStringLiteral("start"), QStringLiteral("hfsgui " HFSMOUNT_VERSION_STR ", log: ") + Logger::instance().filePath());
+    logInfo(QStringLiteral("start"), QStringLiteral("pandata-hfsgui " PANDATA_HFSMOUNT_VERSION_STR ", log: ") + Logger::instance().filePath());
     refresh();
 }
 
@@ -227,7 +227,7 @@ void MainWindow::buildUi()
     tools->addSeparator();
     tools->addAction(QStringLiteral("Open log folder"), this, &MainWindow::openLogFolder);
     QMenu *help = menuBar()->addMenu(QStringLiteral("&Help"));
-    a = help->addAction(QStringLiteral("About HFS+ for Windows"), this, &MainWindow::about);
+    a = help->addAction(QStringLiteral("About Pandata HFS Mount"), this, &MainWindow::about);
     a->setShortcut(QKeySequence::HelpContents);
     help->addAction(QStringLiteral("Licenses…"), this, [this] { showLicensesDialog(this); });
     help->addSeparator();
@@ -250,11 +250,11 @@ void MainWindow::buildUi()
     hero->setAttribute(Qt::WA_StyledBackground);
     auto *hl = new QHBoxLayout(hero);
     hl->setContentsMargins(18, 12, 18, 12);
-    auto *heroTitle = new QLabel(QStringLiteral("HFS+ for Windows"));
+    auto *heroTitle = new QLabel(QStringLiteral("Pandata HFS Mount"));
     heroTitle->setObjectName(QStringLiteral("heroTitle"));
     auto *heroTag = new QLabel(QStringLiteral("Your Mac disks, right here in Explorer  \u00b7  by Pandata"));
     heroTag->setObjectName(QStringLiteral("heroTag"));
-    auto *heroVer = new QLabel(QStringLiteral("v" HFSMOUNT_VERSION_STR));
+    auto *heroVer = new QLabel(QStringLiteral("v" PANDATA_HFSMOUNT_VERSION_STR));
     heroVer->setObjectName(QStringLiteral("heroVer"));
     auto *heroText = new QVBoxLayout;
     heroText->setSpacing(0);
@@ -783,7 +783,7 @@ void MainWindow::updateActions()
     m_actCheck->setEnabled(idle && hasVol && !r->stale && !(m && m->req.rw));
     m_actRepair->setEnabled(idle && repairOk && !m);
     m_actRepair->setToolTip(hasVol && !repairOk ? QStringLiteral("Not possible: ") + whyRepair : QString());
-    // Rename: unmounted and writable (hfsmount label), or mounted read-write (through the driver)
+    // Rename: unmounted and writable (pandata-hfsmount label), or mounted read-write (through the driver)
     const bool mountedRw = m && m->state == MountManager::Mounted && writing(*m);
     const bool renameOk = idle && hasVol && ((!m && rwOk) || mountedRw);
     m_rename->setEnabled(renameOk);
@@ -933,7 +933,7 @@ void MainWindow::mount(const SourceInfo &s, const PartRow &r, bool rw)
         return;
     }
     // Stage 14: a disk volume without a journal is written too (the banner says what an unplug
-    // means); hfsmount checks it before the first write.
+    // means); pandata-hfsmount checks it before the first write.
     const bool unjournaled = rw && writesUnjournaled(s, r);
     if (unjournaled)
         logInfo(QStringLiteral("mount ") + rowLabel(s, r), QStringLiteral("read-write without a journal"));
@@ -1191,7 +1191,7 @@ QStringList jsonStrings(const QJsonValue &v)
 
 } // namespace
 
-// `hfsmount check --json`: the read-only check plus the repair plan (nothing is written).
+// `pandata-hfsmount check --json`: the read-only check plus the repair plan (nothing is written).
 void MainWindow::runCheck(const SourceInfo &srcIn, const PartRow &rowIn, bool repair)
 {
     const SourceInfo s = srcIn; // copies: a rescan during the event loop replaces m_sources
@@ -1434,7 +1434,7 @@ void MainWindow::formatSelected()
         refresh();
 }
 
-// New volume name: unmounted -> "hfsmount label" (through the journal, like any write);
+// New volume name: unmounted -> "pandata-hfsmount label" (through the journal, like any write);
 // mounted read-write -> SetVolumeLabel on the drive (the driver renames the volume).
 void MainWindow::renameVolume()
 {
@@ -1521,7 +1521,7 @@ void MainWindow::renameVolume()
     refresh();
 }
 
-// Journal on / off for an unmounted clean volume: "hfsmount journal --enable|--disable --yes"
+// Journal on / off for an unmounted clean volume: "pandata-hfsmount journal --enable|--disable --yes"
 // (journal_toggle.h). Enabling creates the journal files in free space (checked first).
 void MainWindow::toggleJournal()
 {
@@ -1730,7 +1730,7 @@ void MainWindow::exitApp()
 void MainWindow::buildTrayMenu()
 {
     m_trayMenu->clear();
-    QAction *a = m_trayMenu->addAction(QStringLiteral("Open HFS+ for Windows"), this, &MainWindow::showFromTray);
+    QAction *a = m_trayMenu->addAction(QStringLiteral("Open Pandata HFS Mount"), this, &MainWindow::showFromTray);
     QFont f = a->font();
     f.setBold(true);
     a->setFont(f);
@@ -1779,7 +1779,7 @@ void MainWindow::updateTray()
         if (m->state == MountManager::Mounted)
             mp << m->mountPoint + (writing(*m) ? QStringLiteral(" RW") : QStringLiteral(" RO"));
     // tooltip limit: 127 characters
-    QString tip = QStringLiteral("HFS+ for Windows\n") +
+    QString tip = QStringLiteral("Pandata HFS Mount\n") +
                   (mp.isEmpty() ? QStringLiteral("No volumes mounted") : QStringLiteral("Mounted: ") + mp.join(QStringLiteral(", ")));
     if (tip.size() > 127)
         tip = tip.left(124) + QStringLiteral("...");
@@ -1789,7 +1789,7 @@ void MainWindow::updateTray()
 void MainWindow::notify(const QString &text, bool warning)
 {
     if (m_tray && m_tray->isVisible() && !isVisible())
-        m_tray->showMessage(QStringLiteral("HFS+ for Windows"), text,
+        m_tray->showMessage(QStringLiteral("Pandata HFS Mount"), text,
                             warning ? QSystemTrayIcon::Warning : QSystemTrayIcon::Information, 5000);
 }
 
@@ -1841,7 +1841,7 @@ bool MainWindow::nativeEvent(const QByteArray &type, void *message, long *result
 {
     MSG *msg = static_cast<MSG *>(message);
     if (msg->message == showMessageId() && msg->message != 0) {
-        // another hfsgui was started: show this one instead
+        // another pandata-hfsgui was started: show this one instead
         showFromTray();
         *result = 0;
         return true;

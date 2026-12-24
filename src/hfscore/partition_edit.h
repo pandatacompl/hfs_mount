@@ -1,5 +1,5 @@
 #pragma once
-// Changing the type of an existing partition to Apple HFS (stage 8a, "hfsmount format
+// Changing the type of an existing partition to Apple HFS (stage 8a, "pandata-hfsmount format
 // --set-type"). macOS mounts an HFS+ volume only from a partition typed HFS: GPT
 // 48465300-0000-11AA-AA11-00306543ECAC, MBR 0xAF. Nothing else of the table is touched:
 // partitions are never created, moved or resized (that is done with Windows tools).

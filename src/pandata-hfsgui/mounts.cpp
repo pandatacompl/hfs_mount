@@ -8,7 +8,7 @@
 
 QString hfsmountExe()
 {
-    return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("hfsmount.exe"));
+    return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("pandata-hfsmount.exe"));
 }
 
 void applyNoWindow(QProcess *p)
@@ -96,17 +96,17 @@ void ToolRun::start(const QStringList &args)
                 m_lines_->flush();
                 m_exit = st == QProcess::NormalExit ? code : -1;
                 if (st != QProcess::NormalExit)
-                    logError(m_op, QStringLiteral("hfsmount crashed"));
+                    logError(m_op, QStringLiteral("pandata-hfsmount crashed"));
                 emit finished(m_exit);
             });
     connect(m_proc, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
         if (e == QProcess::FailedToStart) {
             logError(m_op, QStringLiteral("could not start %1: %2").arg(hfsmountExe(), m_proc->errorString()));
-            m_lines << QStringLiteral("cannot start hfsmount.exe");
+            m_lines << QStringLiteral("cannot start pandata-hfsmount.exe");
             emit finished(-1);
         }
     });
-    logInfo(m_op, QStringLiteral("hfsmount ") + args.join(QLatin1Char(' ')));
+    logInfo(m_op, QStringLiteral("pandata-hfsmount ") + args.join(QLatin1Char(' ')));
     m_proc->start(hfsmountExe(), args);
 }
 
@@ -175,19 +175,19 @@ int MountManager::mount(const MountRequest &r)
             Mount *mm = m_mounts.value(id);
             if (!mm)
                 return;
-            logError(mm->op(), QStringLiteral("could not start hfsmount.exe: ") + mm->proc->errorString());
+            logError(mm->op(), QStringLiteral("could not start pandata-hfsmount.exe: ") + mm->proc->errorString());
             const QString label = mm->req.label;
             if (mm->stopEvent)
                 CloseHandle(mm->stopEvent);
             mm->proc->deleteLater();
             m_mounts.remove(id);
             delete mm;
-            emit mountFailed(label, QStringLiteral("hfsmount.exe is missing or does not start (%1).").arg(hfsmountExe()), QString());
+            emit mountFailed(label, QStringLiteral("pandata-hfsmount.exe is missing or does not start (%1).").arg(hfsmountExe()), QString());
             emit changed();
         }
     });
     m_mounts.insert(m->id, m);
-    logInfo(m->op(), QStringLiteral("hfsmount ") + args.join(QLatin1Char(' ')));
+    logInfo(m->op(), QStringLiteral("pandata-hfsmount ") + args.join(QLatin1Char(' ')));
     m->proc->start(hfsmountExe(), args);
     emit changed();
     return m->id;

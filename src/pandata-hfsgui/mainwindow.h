@@ -32,12 +32,12 @@ public:
     void refresh();
     bool scanning() const;
 
-    // Tray icon (hfsgui.exe; tests run without it): closing the window hides it to the
+    // Tray icon (pandata-hfsgui.exe; tests run without it): closing the window hides it to the
     // tray, the program keeps running (mounts stay up) until File / tray -> Exit.
     void enableTray(bool startHidden);
     void showFromTray();
     void exitApp();     // real exit: unmounts everything first (asks), then quits
-    // Registered window message: a second hfsgui instance broadcasts it to bring this
+    // Registered window message: a second pandata-hfsgui instance broadcasts it to bring this
     // window up instead of starting.
     static unsigned showMessageId();
 
@@ -82,14 +82,14 @@ private:
     void runReplay(const SourceInfo &s, const PartRow &r, bool allowTruncate);
     void formatSelected();
     void renameVolume();
-    // Journal on / off (hfsmount journal --enable|--disable --yes), unmounted clean volumes.
+    // Journal on / off (pandata-hfsmount journal --enable|--disable --yes), unmounted clean volumes.
     void toggleJournal();
     void openImage();
     void openBundle();
     void addImage(const QString &path);
     void closeImage();
     void undoReplay();
-    // Stage 12: `hfsmount check --json` -> report; with repair: confirmation -> `hfsmount repair
+    // Stage 12: `pandata-hfsmount check --json` -> report; with repair: confirmation -> `pandata-hfsmount repair
     // --yes` with a backup -> rescan -> offer to mount read-write.
     void checkSelected();
     void repairSelected();

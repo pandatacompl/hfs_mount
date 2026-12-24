@@ -1,7 +1,7 @@
 #pragma once
 // Read-only consistency check of a whole volume: what the write path can break (stage 6) and
 // what the repair (stage 12, repair.h) fixes, sized to agree with fsck.hfsplus -fn. Used by
-// the unit tests after every write / repair scenario and by `hfsmount check`. Not a full
+// the unit tests after every write / repair scenario and by `pandata-hfsmount check`. Not a full
 // fsck_hfs (no Unicode normalization checks, directory hard links only traversed).
 //
 //   - catalog / extents / attributes B-trees: structure (BTree::verify: key order, index keys

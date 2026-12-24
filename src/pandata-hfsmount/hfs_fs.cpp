@@ -1283,7 +1283,7 @@ NTSTATUS SetFileSize(FSP_FILE_SYSTEM *fs, PVOID ctx, UINT64 size, BOOLEAN alloca
 }
 
 // CNID of the catalog entry a handle's path names now. Usually the handle's own entry; but a
-// file that got a hard link meanwhile (hfsmount ln) has become an inode, and its old name is
+// file that got a hard link meanwhile (pandata-hfsmount ln) has become an inode, and its old name is
 // a link record with a new CNID.
 uint32_t currentEntry(HfsFs *h, FileCtx *c, PCWSTR path)
 {
@@ -2020,7 +2020,7 @@ int runHfsMount(const hfs::Volume &vol, const HfsMountOptions &opt, hfs::VolumeW
             std::printf("journal: %llu commits, %llu KiB\n", (unsigned long long)ws.journalCommits,
                         (unsigned long long)(ws.journalBytes >> 10));
         if (!cs) {
-            std::fprintf(stderr, "ERROR: %s - the volume needs a repair (hfsmount repair)\n", hfs::describe(cs).c_str());
+            std::fprintf(stderr, "ERROR: %s - the volume needs a repair (pandata-hfsmount repair)\n", hfs::describe(cs).c_str());
             rc = 1;
         }
     }

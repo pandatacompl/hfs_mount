@@ -1,9 +1,9 @@
-"""Application icon: assets/icon/icon.svg -> assets/icon/hfsmount.ico (+ PNGs for Qt).
+"""Application icon: assets/icon/icon.svg -> assets/icon/pandata-hfsmount.ico (+ PNGs for Qt).
 
     python tools/gen/make_icon.py [path/to/rsvg-convert.exe]
 
 icon_base.svg is the plain Pandata panda; icon.svg adds the "HFS" badge. The .ico holds PNG
-images (Windows Vista+) at the usual shell sizes; it is used by hfsgui.exe / hfsmount.exe
+images (Windows Vista+) at the usual shell sizes; it is used by pandata-hfsgui.exe / pandata-hfsmount.exe
 (.rc ICON resource) and by the installer. icon_<n>.png go into the GUI (window icon, About).
 The generated files are committed: building needs no SVG renderer.
 """
@@ -40,9 +40,9 @@ def main():
         entries += struct.pack('<BBBBHHII', dim, dim, 0, 0, 1, 32, len(data), offset)
         blobs += data
         offset += len(data)
-    with open(os.path.join(ICON_DIR, 'hfsmount.ico'), 'wb') as f:
+    with open(os.path.join(ICON_DIR, 'pandata-hfsmount.ico'), 'wb') as f:
         f.write(header + entries + blobs)
-    print('wrote hfsmount.ico (%s) and icon_{%s}.png' %
+    print('wrote pandata-hfsmount.ico (%s) and icon_{%s}.png' %
           (', '.join(map(str, ICO_SIZES)), ','.join(map(str, PNG_SIZES))))
 
 

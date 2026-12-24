@@ -165,12 +165,12 @@ struct VolumeHeader
 
 // lastMountedVersion values. xnu resets (empties) the journal of a journaled volume whose
 // lastMountedVersion is not 'HFSJ' - the volume was written by something that does not
-// journal. hfsmount stamps kHfsMountUnjournaled while it writes without a journal (stage 6).
+// journal. pandata-hfsmount stamps kHfsMountUnjournaled while it writes without a journal (stage 6).
 constexpr uint32_t kMountVersionHfsJ = 0x4846534A;  // 'HFSJ' macOS, journaled
 constexpr uint32_t kMountVersion10   = 0x31302E30;  // '10.0' macOS, not journaled
 constexpr uint32_t kMountVersionFsck = 0x6673636B;  // 'fsck'
-constexpr uint32_t kHfsMountUnjournaled = 0x48574E30; // 'HWN0' hfsmount (Windows), no journal
-// 'HWR0': hfsmount repair (stage 12) is writing; stays if it is interrupted. Together with the
+constexpr uint32_t kHfsMountUnjournaled = 0x48574E30; // 'HWN0' pandata-hfsmount (Windows), no journal
+// 'HWR0': pandata-hfsmount repair (stage 12) is writing; stays if it is interrupted. Together with the
 // cleared unmounted bit and the inconsistent bit it makes every checker treat the volume as
 // damaged; our repair refuses it until the repair backup is restored.
 constexpr uint32_t kHfsMountRepairing = 0x48575230;

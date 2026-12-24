@@ -1,5 +1,5 @@
 #pragma once
-// Opening a "source" (stage 11): what hfsmount / the GUI point at, turned into the block
+// Opening a "source" (stage 11): what pandata-hfsmount / the GUI point at, turned into the block
 // device the HFS+ code reads. Layers, outermost first:
 //   .sparsebundle directory            -> SparseBundleDevice
 //   .sparseimage ("sprs")              -> SparseImageDevice

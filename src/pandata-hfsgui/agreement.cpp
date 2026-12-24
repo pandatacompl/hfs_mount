@@ -28,14 +28,14 @@ const char kText[] =
 
 bool ensureAgreementAccepted()
 {
-    const QString version = QStringLiteral(HFSMOUNT_VERSION_STR);
+    const QString version = QStringLiteral(PANDATA_HFSMOUNT_VERSION_STR);
     QSettings st;
     if (st.value(QLatin1String(kKey)).toString() == version)
         return true;
 
     QDialog dlg;
     dlg.setObjectName(QStringLiteral("agreementDialog"));
-    dlg.setWindowTitle(QStringLiteral("HFS+ for Windows"));
+    dlg.setWindowTitle(QStringLiteral("Pandata HFS Mount"));
     auto *lay = new QVBoxLayout(&dlg);
     lay->setContentsMargins(18, 16, 18, 14);
     lay->setSpacing(14);

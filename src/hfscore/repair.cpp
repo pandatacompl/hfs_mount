@@ -2428,7 +2428,7 @@ bool Repairer::writeBitmap()
     return true;
 }
 
-// A journal that is damaged, or was bypassed (hfsmount wrote without it and did not close the
+// A journal that is damaged, or was bypassed (pandata-hfsmount wrote without it and did not close the
 // volume), is created anew instead of repaired: empty, and its first megabyte zeroed so that no
 // stale transaction can follow the new header (xnu replays valid transactions past `end`).
 bool Repairer::fixJournal()
@@ -2436,7 +2436,7 @@ bool Repairer::fixJournal()
     if (!(m_vh.attributes & kVolJournaled))
         return true;
     if (m_p.healthBefore.journal == JournalState::Pending) {
-        refuse("the journal holds unreplayed transactions: replay it first (hfsmount replay)");
+        refuse("the journal holds unreplayed transactions: replay it first (pandata-hfsmount replay)");
         return false;
     }
     JournalInfo ji;
@@ -2613,11 +2613,11 @@ Status planRepair(BlockDevice &dev, uint64_t volOffset, const RepairOptions &opt
         return st;
     if (st && out.healthBefore.lastMountedVersion == kHfsMountRepairing) {
         out.refusals.push_back("a repair of this volume was interrupted: restore its backup first "
-                               "(hfsmount repair-undo <device> <backup> --yes), then repair again");
+                               "(pandata-hfsmount repair-undo <device> <backup> --yes), then repair again");
         return Status::success();
     }
     if (out.healthBefore.journal == JournalState::Pending) {
-        out.refusals.push_back("the journal holds unreplayed transactions: replay it first (hfsmount replay); "
+        out.refusals.push_back("the journal holds unreplayed transactions: replay it first (pandata-hfsmount replay); "
                                "the repair then checks the replayed volume");
         return Status::success();
     }
@@ -2626,7 +2626,7 @@ Status planRepair(BlockDevice &dev, uint64_t volOffset, const RepairOptions &opt
         return Status::success();
     }
     out.image.reset(new CowBlockDevice(dev));
-    // the check before (read-only, what `hfsmount check` says)
+    // the check before (read-only, what `pandata-hfsmount check` says)
     {
         VolumeOptions vo;
         vo.areaSize = opt.areaSize;

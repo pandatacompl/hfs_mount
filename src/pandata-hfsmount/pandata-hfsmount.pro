@@ -4,7 +4,7 @@ include(../../third_party/winfsp/winfsp.pri)
 TEMPLATE = app
 CONFIG  += console
 CONFIG  -= qt app_bundle
-TARGET   = hfsmount
+TARGET   = pandata-hfsmount
 DESTDIR  = $$DESTDIR_BIN
 
 QMAKE_LFLAGS += -municode
@@ -20,7 +20,7 @@ SOURCES += \
     demo_fs.cpp \
     hfs_fs.cpp
 
-RC_FILE = hfsmount.rc
+RC_FILE = pandata-hfsmount.rc
 
 LIBS += -L$$DESTDIR_LIB -lhfscore -lcodecs -lsetupapi -ladvapi32 -lshell32
 PRE_TARGETDEPS += $$DESTDIR_LIB/libhfscore.a $$DESTDIR_LIB/libcodecs.a

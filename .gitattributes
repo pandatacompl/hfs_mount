@@ -5,3 +5,10 @@
 *.img binary
 *.vhd binary
 *.vhdx binary
+# generated ground truth: keep byte-exact
+/testdata/** -text
+# not part of the published source archive
+/docs export-ignore
+/site export-ignore
+/ROADMAP.md export-ignore
+/TZ_HFSplus.md export-ignore

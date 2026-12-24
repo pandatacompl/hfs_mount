@@ -4,9 +4,9 @@
 #   .\build.ps1 -Test           # build + run hfscore_tests (with testdata\ if present)
 #   .\build.ps1 -GuiTest        # + hfsgui_tests: GUI scenarios offscreen, real mounts (WinFsp, admin)
 #   .\build.ps1 -Clean
-#   .\build.ps1 -Deploy         # + Qt DLLs next to hfsgui.exe, to run it without Qt on PATH
+#   .\build.ps1 -Deploy         # + Qt DLLs next to pandata-hfsgui.exe, to run it without Qt on PATH
 #   .\build.ps1 -Fuzz [-FuzzCases N]  # + hfs_fuzz over all golden images (child processes, build\fuzz)
-#   .\build.ps1 -Installer      # + build\installer\hfsmount-setup-<version>.exe (NSIS, WinFsp MSI inside)
+#   .\build.ps1 -Installer      # + build\installer\pandata-hfsmount-setup-<version>.exe (NSIS, WinFsp MSI inside)
 #   .\build.ps1 -Installer -Sign -CertThumbprint <sha1>   # + Authenticode signature (signtool,
 #                               # certificate in the Windows store; or -CertFile x.pfx -CertPassword ...)
 #   .\build.ps1 -Installer -SigningMetadata ..\_ms_signing\metadata.json
@@ -34,7 +34,7 @@ if (-not $?) { throw "gen_delaylib failed" }
 
 # qmake's windres rule depends only on the .rc, not on the .ico it pulls in: drop stale
 # resource objects so a regenerated icon (tools/gen/make_icon.py) gets into the exe.
-$ico = Get-Item (Join-Path $root "assets\icon\hfsmount.ico")
+$ico = Get-Item (Join-Path $root "assets\icon\pandata-hfsmount.ico")
 Get-ChildItem $build -Recurse -Filter *_res.o -ErrorAction SilentlyContinue |
     Where-Object { $_.LastWriteTime -lt $ico.LastWriteTime } | Remove-Item -Force
 
@@ -108,7 +108,7 @@ function Invoke-Sign([string[]]$files) {
 
 # Signing set-up, checked before the staging so that a missing tool fails early.
 if ($Sign) {
-    $signArgs = @("/fd", "sha256", "/td", "sha256", "/d", "HFS Mount")
+    $signArgs = @("/fd", "sha256", "/td", "sha256", "/d", "Pandata HFS Mount")
     if ($SigningMetadata) {
         $meta = (Resolve-Path $SigningMetadata -ErrorAction Stop).Path
         $signTool = Get-ChildItem "$SigningTools\microsoft.windows.sdk.buildtools\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
@@ -154,17 +154,17 @@ if ($Installer) {
     $stage = Join-Path $build "stage"
     if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
     New-Item -ItemType Directory -Force "$stage\platforms", "$stage\styles", "$stage\licenses\mingw-licenses" | Out-Null
-    foreach ($f in "hfsgui.exe", "hfsmount.exe", "Qt5Core.dll", "Qt5Gui.dll", "Qt5Widgets.dll",
+    foreach ($f in "pandata-hfsgui.exe", "pandata-hfsmount.exe", "Qt5Core.dll", "Qt5Gui.dll", "Qt5Widgets.dll",
                    "libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll") {
         Copy-Item (Join-Path $bin $f) $stage
     }
     Copy-Item "$bin\platforms\qwindows.dll" "$stage\platforms"
     Copy-Item "$bin\styles\qwindowsvistastyle.dll" "$stage\styles"
-    if ($Sign) { Invoke-Sign @("$stage\hfsgui.exe", "$stage\hfsmount.exe") }
+    if ($Sign) { Invoke-Sign @("$stage\pandata-hfsgui.exe", "$stage\pandata-hfsmount.exe") }
     $utf8bom = New-Object System.Text.UTF8Encoding $true
     [IO.File]::WriteAllText("$stage\README.txt", (Get-Content (Join-Path $root "installer\README.txt") -Raw -Encoding UTF8), $utf8bom)
     Copy-Item (Join-Path $root "installer\THIRD_PARTY.txt") "$stage\licenses"
-    Copy-Item (Join-Path $root "LICENSE") "$stage\licenses\hfsmount-LICENSE.txt"
+    Copy-Item (Join-Path $root "LICENSE") "$stage\licenses\pandata-hfsmount-LICENSE.txt"
     Copy-Item "C:\Program Files (x86)\WinFsp\License.txt" "$stage\licenses\WinFsp-License.txt"
     Copy-Item "C:\Qt\Qt5.14.2\Licenses\LICENSE" "$stage\licenses\Qt-LICENSE.txt"
     Copy-Item (Join-Path $root "third_party\zlib\LICENSE") "$stage\licenses\zlib-LICENSE.txt"
@@ -176,7 +176,7 @@ if ($Installer) {
 
     $outDir = Join-Path $build "installer"
     New-Item -ItemType Directory -Force $outDir | Out-Null
-    $setup = Join-Path $outDir "hfsmount-setup-$vstr.exe"
+    $setup = Join-Path $outDir "pandata-hfsmount-setup-$vstr.exe"
     $makensis = "C:\msys64\mingw64\bin\makensis.exe"
     if (-not (Test-Path $makensis)) { throw "NSIS not found: pacman -S mingw-w64-x86_64-nsis" }
     $nsisSign = @()
@@ -190,7 +190,7 @@ if ($Installer) {
         $nsisSign = @("/DSIGNCMD=$signCmd")
     }
     & $makensis -V2 "/DVERSION=$maj.$min.$pat" "/DVERSION_STR=$vstr" "/DSTAGE=$stage" "/DWINFSP_MSI=$msi" `
-        "/DWINFSP_VERSION=$winfspVer" "/DOUTFILE=$setup" @nsisSign (Join-Path $root "installer\hfsmount.nsi")
+        "/DWINFSP_VERSION=$winfspVer" "/DOUTFILE=$setup" @nsisSign (Join-Path $root "installer\pandata-hfsmount.nsi")
     if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
     if ($Sign) { Invoke-Sign @($setup) }
     Write-Host "installer: $setup ($([math]::Round((Get-Item $setup).Length / 1MB, 1)) MiB)"
@@ -202,8 +202,8 @@ if ($Installer) {
             Write-Warning "uncommitted changes: the source archive would not match the installer"
             throw "commit first, then build the installer"
         }
-        $src = Join-Path $outDir "hfsmount-src-$vstr.zip"
-        & git -C $root archive --format=zip --prefix="hfsmount-src-$vstr/" -o $src HEAD
+        $src = Join-Path $outDir "pandata-hfsmount-src-$vstr.zip"
+        & git -C $root archive --format=zip --prefix="pandata-hfsmount-src-$vstr/" -o $src HEAD
         if ($LASTEXITCODE -ne 0) { throw "git archive failed" }
         Write-Host "source: $src"
     }

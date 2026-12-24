@@ -1,20 +1,20 @@
-// hfsmount — WinFsp host process.
+// pandata-hfsmount — WinFsp host process.
 // Commands:
-//   hfsmount demo  [-m X:|*] [-t seconds] [-d debugflags]   PoC mount of a static in-memory tree
-//   hfsmount disks                                           physical disks + Windows volumes
-//   hfsmount scan  <device|image|diskN|all>                  partition table + HFS+ volumes
-//   hfsmount probe <device|image|diskN> [byteOffset]         HFS+/HFSX volume header probe
-//   hfsmount write-selftest <device|diskN> <byteOffset> --yes
+//   pandata-hfsmount demo  [-m X:|*] [-t seconds] [-d debugflags]   PoC mount of a static in-memory tree
+//   pandata-hfsmount disks                                           physical disks + Windows volumes
+//   pandata-hfsmount scan  <device|image|diskN|all>                  partition table + HFS+ volumes
+//   pandata-hfsmount probe <device|image|diskN> [byteOffset]         HFS+/HFSX volume header probe
+//   pandata-hfsmount write-selftest <device|diskN> <byteOffset> --yes
 //        locks/dismounts Windows volumes over one sector at byteOffset, then rewrites that
 //        sector with its own content (identity write) to verify the raw write path.
-//   hfsmount info|ls|tree|cat|check <device|image> [-o byteOffset] ...   (read-only, stage 2)
-//   hfsmount mount <device|image> [-o byteOffset] [-m X:|*] [-t sec] [-d flags]
+//   pandata-hfsmount info|ls|tree|cat|check <device|image> [-o byteOffset] ...   (read-only, stage 2)
+//   pandata-hfsmount mount <device|image> [-o byteOffset] [-m X:|*] [-t sec] [-d flags]
 //        [--symlinks reparse|file]                        WinFsp read-only mount (stage 3)
-//   hfsmount journal|replay|replay-undo ...               journal state / replay (stage 5)
-//   hfsmount journal ... --enable|--disable               journal on / off (journal_toggle.h)
-//   hfsmount mkdir|put|rm|mv ...                          write tools (stages 6-7)
-//   hfsmount ln / xattr --set|--rm ...                    hard links, xattrs (stage 8)
-//   hfsmount format ... / --owner UID:GID                 format, owner of new files (8a)
+//   pandata-hfsmount journal|replay|replay-undo ...               journal state / replay (stage 5)
+//   pandata-hfsmount journal ... --enable|--disable               journal on / off (journal_toggle.h)
+//   pandata-hfsmount mkdir|put|rm|mv ...                          write tools (stages 6-7)
+//   pandata-hfsmount ln / xattr --set|--rm ...                    hard links, xattrs (stage 8)
+//   pandata-hfsmount format ... / --owner UID:GID                 format, owner of new files (8a)
 //   images: .dmg (UDIF), .sparseimage, .sparsebundle       compressed / sparse images (11)
 #include <algorithm>
 #include <cstdio>
@@ -60,32 +60,32 @@ namespace {
 int usage()
 {
     std::fprintf(stderr,
-                 "hfsmount " HFSMOUNT_VERSION_STR "\n"
+                 "pandata-hfsmount " PANDATA_HFSMOUNT_VERSION_STR "\n"
                  "Copyright (C) 2026 Pandata Sp. z o.o. GNU GPL v3 or later, no warranty.\n"
                  "WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos\n"
                  "https://github.com/winfsp/winfsp\n"
                  "usage:\n"
-                 "  hfsmount demo [-m X:|*] [-t seconds] [-d debugflags]\n"
-                 "  hfsmount disks\n"
-                 "  hfsmount scan <device|image|diskN|all>\n"
-                 "  hfsmount probe <device|image|diskN> [byteOffset]\n"
-                 "  hfsmount write-selftest <device|diskN> <byteOffset> --yes\n"
-                 "  hfsmount info  <device|image> [-o byteOffset]\n"
-                 "  hfsmount ls    <device|image> [-o byteOffset] [/path]\n"
-                 "  hfsmount tree  <device|image> [-o byteOffset] [/path]\n"
-                 "  hfsmount cat   <device|image> [-o byteOffset] /path[:rsrc|:raw|:@xattr] [outFile]\n"
+                 "  pandata-hfsmount demo [-m X:|*] [-t seconds] [-d debugflags]\n"
+                 "  pandata-hfsmount disks\n"
+                 "  pandata-hfsmount scan <device|image|diskN|all>\n"
+                 "  pandata-hfsmount probe <device|image|diskN> [byteOffset]\n"
+                 "  pandata-hfsmount write-selftest <device|diskN> <byteOffset> --yes\n"
+                 "  pandata-hfsmount info  <device|image> [-o byteOffset]\n"
+                 "  pandata-hfsmount ls    <device|image> [-o byteOffset] [/path]\n"
+                 "  pandata-hfsmount tree  <device|image> [-o byteOffset] [/path]\n"
+                 "  pandata-hfsmount cat   <device|image> [-o byteOffset] /path[:rsrc|:raw|:@xattr] [outFile]\n"
                  "                 (default: contents, decompressed for decmpfs files)\n"
-                 "  hfsmount xattr <device|image> [-o byteOffset] /path\n"
-                 "  hfsmount xattr <dev|image> [-o byteOffset] /path --set name <value|@file>\n"
-                 "  hfsmount xattr <dev|image> [-o byteOffset] /path --rm name\n"
-                 "  hfsmount ln    <dev|image> [-o byteOffset] /existing /newlink   (hard link)\n"
-                 "  hfsmount ln    X:\\existing X:\\newlink   (on a read-write mount)\n"
-                 "  hfsmount check <device|image> [-o byteOffset]\n"
-                 "  hfsmount make-decmpfs <type> <input> <xattrOut> <rsrcOut>   (test images)\n"
-                 "  hfsmount make-test-image <udrw|udzo|udbz|ulfo|udco|udzo-rsrc|sparseimage|\n"
+                 "  pandata-hfsmount xattr <device|image> [-o byteOffset] /path\n"
+                 "  pandata-hfsmount xattr <dev|image> [-o byteOffset] /path --set name <value|@file>\n"
+                 "  pandata-hfsmount xattr <dev|image> [-o byteOffset] /path --rm name\n"
+                 "  pandata-hfsmount ln    <dev|image> [-o byteOffset] /existing /newlink   (hard link)\n"
+                 "  pandata-hfsmount ln    X:\\existing X:\\newlink   (on a read-write mount)\n"
+                 "  pandata-hfsmount check <device|image> [-o byteOffset]\n"
+                 "  pandata-hfsmount make-decmpfs <type> <input> <xattrOut> <rsrcOut>   (test images)\n"
+                 "  pandata-hfsmount make-test-image <udrw|udzo|udbz|ulfo|udco|udzo-rsrc|sparseimage|\n"
                  "                 sparsebundle> <out> [--raw-disk out.img]\n"
                  "                 (synthetic stage 11 images)\n"
-                 "  hfsmount mount <device|image> [-o byteOffset] [-m X:|*] [-t seconds]\n"
+                 "  pandata-hfsmount mount <device|image> [-o byteOffset] [-m X:|*] [-t seconds]\n"
                  "                 [-d debugflags] [--symlinks reparse|file] [--rw [--sync ms]]\n"
                  "                 (--rw: read-write, clean volumes only; journaled volumes are\n"
                  "                  written through the journal (commit every --sync ms, default\n"
@@ -96,31 +96,31 @@ int usage()
                  "                  named event is set or process PID exits)\n"
                  "  (write commands and mount --rw: [--owner UID:GID] = owner of new files and\n"
                  "   folders, default 501:80; 99:99 = 'unknown' as before; [--allow-unjournaled])\n"
-                 "  hfsmount format <image|diskN|device> [-p N | -o byteOffset --size bytes]\n"
+                 "  pandata-hfsmount format <image|diskN|device> [-p N | -o byteOffset --size bytes]\n"
                  "                 [-n name] [--hfsx] [--no-journal] [-b blockSize]\n"
                  "                 [--journal-size bytes] [--owner UID:GID] [--set-type] [--force]\n"
                  "                 [--yes [--confirm diskNpM]]   (without --yes: dry run)\n"
                  "                 new empty HFS+ volume on an existing partition / image;\n"
                  "                 --set-type: partition type -> Apple HFS; --force: destroy an\n"
                  "                 existing file system; system disk: always refused\n"
-                 "  hfsmount mkdir <dev|image> [-o byteOffset] /path        (write tools)\n"
-                 "  hfsmount put   <dev|image> [-o byteOffset] <localFile> /path\n"
-                 "  hfsmount rm    <dev|image> [-o byteOffset] /path        (file / empty folder / link)\n"
-                 "  hfsmount mv    <dev|image> [-o byteOffset] /from /to [--replace]\n"
-                 "  hfsmount label <dev|image> [-o byteOffset] \"New name\"   (rename the volume)\n"
-                 "  hfsmount journal <device|image> [-o byteOffset] [-v] [--no-extra]\n"
-                 "  hfsmount journal <dev|image> [-o byteOffset] --enable [--journal-size bytes] [--yes]\n"
-                 "  hfsmount journal <dev|image> [-o byteOffset] --disable [--yes]\n"
+                 "  pandata-hfsmount mkdir <dev|image> [-o byteOffset] /path        (write tools)\n"
+                 "  pandata-hfsmount put   <dev|image> [-o byteOffset] <localFile> /path\n"
+                 "  pandata-hfsmount rm    <dev|image> [-o byteOffset] /path        (file / empty folder / link)\n"
+                 "  pandata-hfsmount mv    <dev|image> [-o byteOffset] /from /to [--replace]\n"
+                 "  pandata-hfsmount label <dev|image> [-o byteOffset] \"New name\"   (rename the volume)\n"
+                 "  pandata-hfsmount journal <device|image> [-o byteOffset] [-v] [--no-extra]\n"
+                 "  pandata-hfsmount journal <dev|image> [-o byteOffset] --enable [--journal-size bytes] [--yes]\n"
+                 "  pandata-hfsmount journal <dev|image> [-o byteOffset] --disable [--yes]\n"
                  "                 (clean volumes; without --yes: dry run)\n"
-                 "  hfsmount replay  <device|image> [-o byteOffset] [--backup file] [--no-extra]\n"
+                 "  pandata-hfsmount replay  <device|image> [-o byteOffset] [--backup file] [--no-extra]\n"
                  "                 [--allow-truncate] [--yes]   (without --yes: dry run)\n"
-                 "  hfsmount replay-undo <device|image> <backupFile> [--yes] [--ignore-size]\n"
-                 "  hfsmount repair <device|image> [-o byteOffset] [--backup file] [--level1] [-v]\n"
+                 "  pandata-hfsmount replay-undo <device|image> <backupFile> [--yes] [--ignore-size]\n"
+                 "  pandata-hfsmount repair <device|image> [-o byteOffset] [--backup file] [--level1] [-v]\n"
                  "                 [--owner UID:GID] [--yes [--confirm diskNpM]]\n"
                  "                 (without --yes: plan only; fixes metadata like fsck_hfs -y,\n"
                  "                  rebuilds damaged B-trees; --level1: counters/bitmap/flags only)\n"
-                 "  hfsmount repair-undo <device|image> <backupFile> [--yes] [--ignore-size]\n"
-                 "  hfsmount check <device|image> [-o byteOffset] [--detail | --json]\n"
+                 "  pandata-hfsmount repair-undo <device|image> <backupFile> [--yes] [--ignore-size]\n"
+                 "  pandata-hfsmount check <device|image> [-o byteOffset] [--detail | --json]\n"
                  "  (without -o: first HFS+ volume found; ':' in a path = '/' in the catalog;\n"
                  "   unreplayed journal transactions are applied in memory, --on-disk: not)\n"
                  "images: .img/.dd/.raw, .dmg (UDIF raw, UDZO, UDBZ, ULFO, UDCO), .sparseimage,\n"
@@ -406,7 +406,7 @@ bool openVolumeArgs(int argc, wchar_t **argv, VolumeArgs &va)
             std::fprintf(stderr,
                          "note: journal holds %zu unreplayed transaction(s) (%zu blocks); showing "
                          "the volume as replayed IN MEMORY, nothing is written (--on-disk: as on "
-                         "disk; 'hfsmount replay' writes it)\n",
+                         "disk; 'pandata-hfsmount replay' writes it)\n",
                          va.plan.transactions, va.plan.blocks);
             if (va.plan.truncated)
                 std::fprintf(stderr, "WARNING: journal damaged, %llu bytes of it ignored: %s\n",
@@ -687,7 +687,7 @@ int cmdCat(int argc, wchar_t **argv)
 // Read-only consistency pass: B-tree structure + every catalog record + every fork mappable.
 void printRepairJson(const hfs::RepairPlan &p);
 
-// The repair analysis of a volume (stage 12): what `hfsmount repair` would do. Read-only.
+// The repair analysis of a volume (stage 12): what `pandata-hfsmount repair` would do. Read-only.
 bool repairAnalysis(VolumeArgs &va, hfs::RepairPlan &p)
 {
     hfs::RepairOptions ro;
@@ -707,7 +707,7 @@ void printRepairSummary(const VolumeArgs &va, const hfs::RepairPlan &p, bool det
     if (p.nothingToDo())
         std::printf("repair      nothing to repair\n");
     else if (p.possible())
-        std::printf("repair      %zu fix(es), level %d, %zu file(s) affected: hfsmount repair %ls%ls "
+        std::printf("repair      %zu fix(es), level %d, %zu file(s) affected: pandata-hfsmount repair %ls%ls "
                     "(--detail lists them)\n",
                     p.actions.size(), p.level(), p.damagedFiles.size(), va.path.c_str(),
                     va.off ? (L" -o " + std::to_wstring(va.off)).c_str() : L"");
@@ -1103,7 +1103,7 @@ void printPlan(const hfs::ReplayPlan &p, bool verbose)
 // B-trees? A replay is refused when it applies badly, or when it turns a sound volume into a
 // broken one. B-trees that were already broken before the replay (an interrupted write that
 // left the volume INCONSISTENT) are not made worse by it: the journal cannot repair such a
-// volume, and `hfsmount repair` refuses to run until the journal is replayed, so refusing here
+// volume, and `pandata-hfsmount repair` refuses to run until the journal is replayed, so refusing here
 // would be a dead end. That case is allowed, with a note; the repair must follow.
 bool verifyReplayed(hfs::BlockDevice &dev, const VolumeArgs &va, const hfs::ReplayPlan &plan)
 {
@@ -1115,7 +1115,7 @@ bool verifyReplayed(hfs::BlockDevice &dev, const VolumeArgs &va, const hfs::Repl
     case hfs::ReplayVerdict::AlreadyBroken:
         std::printf("in memory   %s\n", hfs::describe(c.after).c_str());
         std::printf("on disk     the B-trees were already broken before the replay (%s):\n"
-                    "            the replay does not cause it; run hfsmount repair after it\n",
+                    "            the replay does not cause it; run pandata-hfsmount repair after it\n",
                     hfs::describe(c.before).c_str());
         return true;
     case hfs::ReplayVerdict::Breaks:
@@ -1179,7 +1179,7 @@ int cmdJournalToggle(int argc, wchar_t **argv)
     if (!st) {
         std::fprintf(stderr, "%s: refused: %s\n", what, hfs::describe(st).c_str());
         if (st.code == hfs::Err::Denied && va.health.replayable())
-            std::fprintf(stderr, "Replay the journal first: hfsmount replay <device> --yes\n");
+            std::fprintf(stderr, "Replay the journal first: pandata-hfsmount replay <device> --yes\n");
         return 1;
     }
     if (r.already) {
@@ -1198,7 +1198,7 @@ int cmdJournalToggle(int argc, wchar_t **argv)
             cs = hfs::checkConsistency(*v, rep);
         if (!cs || !rep.ok()) {
             std::fprintf(stderr, "%s: refused: the volume is not consistent: %s. Repair it first "
-                                 "(hfsmount repair).\n",
+                                 "(pandata-hfsmount repair).\n",
                          what,
                          !cs ? hfs::describe(cs).c_str()
                              : (std::to_string(rep.problemCount) + " problem(s), first: " +
@@ -1342,12 +1342,12 @@ int cmdReplay(int argc, wchar_t **argv)
     }
     if (!h.replayable()) {
         std::fprintf(stderr, "journal replay cannot make this volume clean%s\n",
-                     h.inconsistent ? " (inconsistent flag: repair it with hfsmount repair)" : "");
+                     h.inconsistent ? " (inconsistent flag: repair it with pandata-hfsmount repair)" : "");
         return 1;
     }
     if (h.inconsistent)
         std::printf("note: the volume is marked inconsistent; replay applies the journal but "
-                    "a repair (hfsmount repair) is still needed afterwards\n");
+                    "a repair (pandata-hfsmount repair) is still needed afterwards\n");
     if (va.inWrapper) {
         std::fprintf(stderr, "journal inside an HFS wrapper is not supported\n");
         return 1;
@@ -1424,14 +1424,14 @@ int cmdReplay(int argc, wchar_t **argv)
                 rs.markedClean ? "marked unmounted" : "unchanged");
     if (!st) {
         std::fprintf(stderr, "REPLAY FAILED: %s\nThe replay can be run again (it is idempotent) "
-                             "or undone: hfsmount replay-undo %ls %ls --yes\n",
+                             "or undone: pandata-hfsmount replay-undo %ls %ls --yes\n",
                      hfs::describe(st).c_str(), va.path.c_str(), backup.c_str());
         return 1;
     }
     hfs::VolumeHealth after;
     if ((st = hfs::assessVolume(*va.dev, va.off, after)))
         std::printf("state now   %s\n", after.describe().c_str());
-    std::printf("undo with   hfsmount replay-undo %ls %ls --yes\n", va.path.c_str(), backup.c_str());
+    std::printf("undo with   pandata-hfsmount replay-undo %ls %ls --yes\n", va.path.c_str(), backup.c_str());
     return st && after.clean() ? 0 : 1;
 }
 
@@ -1718,7 +1718,7 @@ int cmdRepair(int argc, wchar_t **argv)
                 (unsigned long long)rs.bytesWritten);
     if (!st) {
         std::fprintf(stderr, "REPAIR FAILED: %s\nThe volume is marked as being repaired. Undo it: "
-                             "hfsmount repair-undo %ls %ls --yes  (then check the medium and repair again)\n",
+                             "pandata-hfsmount repair-undo %ls %ls --yes  (then check the medium and repair again)\n",
                      hfs::describe(st).c_str(), va.path.c_str(), backup.c_str());
         return 1;
     }
@@ -1732,7 +1732,7 @@ int cmdRepair(int argc, wchar_t **argv)
         st = hfs::checkConsistency(*v, rep);
     std::printf("state now   %s; check: %s\n", after.describe().c_str(),
                 !st ? hfs::describe(st).c_str() : rep.ok() ? "clean" : "PROBLEMS");
-    std::printf("undo with   hfsmount repair-undo %ls %ls --yes\n", va.path.c_str(), backup.c_str());
+    std::printf("undo with   pandata-hfsmount repair-undo %ls %ls --yes\n", va.path.c_str(), backup.c_str());
     return st && rep.ok() && after.clean() ? 0 : 1;
 }
 
@@ -1788,8 +1788,8 @@ bool openWriter(int argc, wchar_t **argv, VolumeArgs &va, std::unique_ptr<hfs::V
     }
     if (!va.health.clean()) {
         std::fprintf(stderr, "volume is not clean: %s\n%s\n", va.health.describe().c_str(),
-                     va.health.replayable() ? "Replay the journal first: hfsmount replay <device> --yes"
-                                            : "Repair it: hfsmount repair <device> (checks first, saves a backup).");
+                     va.health.replayable() ? "Replay the journal first: pandata-hfsmount replay <device> --yes"
+                                            : "Repair it: pandata-hfsmount repair <device> (checks first, saves a backup).");
         return false;
     }
     const bool unjournaledDisk = disk && !va.health.journaled;
@@ -1810,7 +1810,7 @@ bool openWriter(int argc, wchar_t **argv, VolumeArgs &va, std::unique_ptr<hfs::V
             cs = hfs::checkConsistency(*v, rep);
         if (!cs || !rep.ok()) {
             std::fprintf(stderr, "volume is not consistent: %s; not opened for writing. Check it "
-                                 "(hfsmount check) and repair it (hfsmount repair) first.\n",
+                                 "(pandata-hfsmount check) and repair it (pandata-hfsmount repair) first.\n",
                          !cs ? hfs::describe(cs).c_str()
                              : (std::to_string(rep.problemCount) + " problem(s), first: " +
                                 (rep.problems.empty() ? std::string("?") : rep.problems[0]))
@@ -1864,7 +1864,7 @@ bool openWriter(int argc, wchar_t **argv, VolumeArgs &va, std::unique_ptr<hfs::V
             std::fprintf(stderr, "note: journal initialized (it was never used: kJINeedInit)\n");
     } else {
         std::fprintf(stderr, "note: volume not journaled: a crash while writing leaves it needing a "
-                             "repair (hfsmount repair)\n");
+                             "repair (pandata-hfsmount repair)\n");
     }
     return true;
 }
@@ -1925,7 +1925,7 @@ int cmdMkdir(int argc, wchar_t **argv)
     return closeWriter(*w, st ? 0 : 1);
 }
 
-// hfsmount label <dev|image> [-o byteOffset] "New name": renames the volume (root folder).
+// pandata-hfsmount label <dev|image> [-o byteOffset] "New name": renames the volume (root folder).
 // The name is POSIX-style like paths: ':' stands for a catalog '/' (what Finder shows as '/').
 int cmdLabel(int argc, wchar_t **argv)
 {
@@ -2038,7 +2038,7 @@ bool isDrivePath(const wchar_t *p)
 }
 
 // ln <dev|img> [-o off] /existing /newlink       (volume not mounted)
-// ln X:\existing X:\newlink                      (read-write hfsmount mount, via DeviceIoControl)
+// ln X:\existing X:\newlink                      (read-write pandata-hfsmount mount, via DeviceIoControl)
 int cmdLn(int argc, wchar_t **argv)
 {
     if (argc == 4 && isDrivePath(argv[2]) && isDrivePath(argv[3])) {
@@ -2064,7 +2064,7 @@ int cmdLn(int argc, wchar_t **argv)
         CloseHandle(f);
         if (!ok) {
             if (e == ERROR_INVALID_FUNCTION)
-                std::fprintf(stderr, "ln: %lc: is not a read-write hfsmount volume, or the file is a "
+                std::fprintf(stderr, "ln: %lc: is not a read-write pandata-hfsmount volume, or the file is a "
                                      "folder (hard links to folders are not supported)\n", argv[2][0]);
             else
                 std::fprintf(stderr, "ln: %ls: %ls (win32 %lu)\n", argv[3], win32Text(e).c_str(), e);
@@ -2497,7 +2497,7 @@ int cmdMount(int argc, wchar_t **argv)
     if (!writer && va.haveHealth && !va.health.clean())
         std::fprintf(stderr, "WARNING: volume is not clean: %s. Read-only.%s\n",
                      va.health.describe().c_str(),
-                     va.health.replayable() ? " 'hfsmount replay' replays the journal (writes to the device)." : "");
+                     va.health.replayable() ? " 'pandata-hfsmount replay' replays the journal (writes to the device)." : "");
     std::printf("volume '%s' %s @%llu, %llu bytes, %s\n", displayName(v.volumeName()).c_str(),
                 v.isHfsx() ? "HFSX" : "HFS+", (unsigned long long)v.offset(),
                 (unsigned long long)h.totalBlocks * h.blockSize,
@@ -2536,7 +2536,7 @@ int cmdDemo(int argc, wchar_t **argv)
 
 int wmain(int argc, wchar_t **argv)
 {
-    // stderr into a pipe (hfsgui) is fully buffered by the CRT: errors of a mounted volume
+    // stderr into a pipe (pandata-hfsgui) is fully buffered by the CRT: errors of a mounted volume
     // would reach the GUI log only at unmount. Unbuffered = each fprintf is written at once.
     std::setvbuf(stderr, nullptr, _IONBF, 0);
     if (argc < 2)

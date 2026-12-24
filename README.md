@@ -1,4 +1,4 @@
-# HFS+ for Windows
+# Pandata HFS Mount
 
 Reads and writes HFS+ / HFSX (Mac OS Extended) volumes on Windows 10 / 11 (64-bit) through WinFsp.
 

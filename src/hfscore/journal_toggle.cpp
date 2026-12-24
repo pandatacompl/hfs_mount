@@ -261,14 +261,14 @@ Status enableJournal(BlockDevice &dev, uint64_t off, const JournalToggleOptions 
     uint64_t jbytes = 0;
     if (sj || si) {
         std::string why;
-        // `hfsmount repair` does not treat a lone file as damage on an unjournaled volume, and
+        // `pandata-hfsmount repair` does not treat a lone file as damage on an unjournaled volume, and
         // rm / mv refuse these names: the file has to be removed or renamed with another tool.
         if (!sj || !si)
             return Status::error(Err::Corrupt,
                                  std::string("only one of the journal files exists (") +
                                      (sj ? "/.journal" : "/.journal_info_block") +
                                      "): it is in the way. Rename or remove it with another tool "
-                                     "(hfsmount repair does not change it), then enable the journal "
+                                     "(pandata-hfsmount repair does not change it), then enable the journal "
                                      "again: the journal files are created anew");
         if (!journalFileOk(je, bs, vh0.totalBlocks, why))
             return Status::error(Err::Corrupt, "/.journal " + why);

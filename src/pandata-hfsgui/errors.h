@@ -1,5 +1,5 @@
 #pragma once
-// Error code -> human readable text (stage 9), and parsing of hfsmount's output lines into
+// Error code -> human readable text (stage 9), and parsing of pandata-hfsmount's output lines into
 // log level / LBA / NTSTATUS / win32 + a plain-language explanation.
 #include <QString>
 
@@ -20,7 +20,7 @@ struct ChildLine
     QString   human;      // explanation for the user, empty if none is known
     qint64    offset = -1;// byte offset on the device mentioned in the line
     LogFields fields;     // lba (offset / sector), ntstatus, win32
-    // hfsmount mount protocol
+    // pandata-hfsmount mount protocol
     bool      mounted = false;   // "MOUNTED X: (…)"
     QString   mountPoint;        // "X:"
     bool      unmounted = false; // "UNMOUNTED"
@@ -30,6 +30,6 @@ struct ChildLine
 // fromStderr: the line came from stderr (warnings/errors unless recognized as notes).
 ChildLine parseChildLine(const QString &line, bool fromStderr, quint32 sectorSize = 512);
 
-// Plain-language explanation for the output of a failed hfsmount run (all its lines):
+// Plain-language explanation for the output of a failed pandata-hfsmount run (all its lines):
 // the explanations of the recognized lines, else the last error-looking line.
 QString explainFailure(const QStringList &lines);

@@ -80,7 +80,7 @@ public:
         // and what points at them (TxnDevice barrier). Journaled: journal commit after each
         // operation. Slow; default: by group size, on flush()/sync()/close().
         bool flushEachCommit = false;
-        // Unjournaled (stage 14, hfsmount on disks): operations collect in a group like on a
+        // Unjournaled (stage 14, pandata-hfsmount on disks): operations collect in a group like on a
         // journaled volume and are written home together - by group size, on sync() (the
         // mount layer calls it every --sync ms), flush() and close() - in the safe order: new
         // B-tree nodes, device flush, everything that points at them, device flush. Blocks and

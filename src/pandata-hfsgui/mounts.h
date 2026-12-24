@@ -1,5 +1,5 @@
 #pragma once
-// Running hfsmount.exe (stage 9). Every mount is its own hfsmount process: a crash in one
+// Running pandata-hfsmount.exe (stage 9). Every mount is its own pandata-hfsmount process: a crash in one
 // file system never takes the window or other mounts down, and the GUI shares the CLI's
 // tested code paths (safety checks, journal, format). The GUI stops a mount through a named
 // event (--stop-event); if the GUI dies, the child notices (--parent) and unmounts cleanly.
@@ -11,7 +11,7 @@
 
 #include "errors.h"
 
-QString hfsmountExe(); // next to hfsgui.exe
+QString hfsmountExe(); // next to pandata-hfsgui.exe
 
 // Splits a process' stdout / stderr into lines (\n, \r\n and \r: format progress).
 class ProcessLines : public QObject
@@ -32,7 +32,7 @@ private:
 
 void applyNoWindow(QProcess *p); // no console window for the child
 
-// One hfsmount command run to completion (replay, format, …).
+// One pandata-hfsmount command run to completion (replay, format, …).
 class ToolRun : public QObject
 {
     Q_OBJECT

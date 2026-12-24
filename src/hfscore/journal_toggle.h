@@ -9,7 +9,7 @@
 //   ".journal_info_block" stay (as after the kernel call HFS_DISABLE_JOURNALING; macOS
 //   `diskutil disableJournal` additionally deletes the files): enableJournal uses them again.
 //   Their space (up to 512 MiB) stays allocated until the journal is enabled again or the
-//   volume is handled on a Mac; hfsmount rm / mv refuse these names and repair leaves them.
+//   volume is handled on a Mac; pandata-hfsmount rm / mv refuse these names and repair leaves them.
 //
 // enableJournal: the journal files of an earlier journal are used again if they are intact
 //   (one extent each, type 'jrnl'); otherwise they are created like newfs does, in one
@@ -18,7 +18,7 @@
 //   copies get kHFSVolumeJournaledBit + journalInfoBlock (alternate copies first, the primary
 //   one last), and the journal is initialized empty (JournalWriter, as on a first mount).
 //   A cut during step 1 (creating the files: an ordinary unjournaled VolumeWriter commit, which
-//   stamps the volume as mounted until its close()) can leave the volume dirty: `hfsmount
+//   stamps the volume as mounted until its close()) can leave the volume dirty: `pandata-hfsmount
 //   repair` brings it back. A cut after step 1 leaves a clean volume: unjournaled (with the
 //   journal files, which the next enableJournal uses) or journaled with a never-initialized
 //   journal (what newfs leaves; every implementation initializes it at mount).

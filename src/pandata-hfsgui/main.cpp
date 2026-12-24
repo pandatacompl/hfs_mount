@@ -1,11 +1,11 @@
-// hfsgui — Qt control window (stage 9): disks / images, HFS+ volumes, mount / unmount
-// (through hfsmount.exe processes), journal replay, format, log. Runs elevated
+// pandata-hfsgui — Qt control window (stage 9): disks / images, HFS+ volumes, mount / unmount
+// (through pandata-hfsmount.exe processes), journal replay, format, log. Runs elevated
 // (requireAdministrator manifest: raw disk access).
 //
-//   hfsgui [image ...]                 open these image files too
-//   hfsgui --tray                      start hidden in the tray
+//   pandata-hfsgui [image ...]                 open these image files too
+//   pandata-hfsgui --tray                      start hidden in the tray
 //   (a second start brings the running window up; [X] hides it to the tray)
-//   hfsgui --screenshot out.png [--select N] [--delay ms]
+//   pandata-hfsgui --screenshot out.png [--select N] [--delay ms]
 //                                      (docs / tests: window picture after the first scan)
 #include <QApplication>
 #include <QDir>
@@ -26,7 +26,7 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     QApplication::setOrganizationName(QStringLiteral("Pandata"));
     QApplication::setApplicationName(QStringLiteral("hfsmount"));
-    QApplication::setApplicationVersion(QStringLiteral(HFSMOUNT_VERSION_STR));
+    QApplication::setApplicationVersion(QStringLiteral(PANDATA_HFSMOUNT_VERSION_STR));
     applyTheme(app);
 
     QStringList images;
@@ -61,7 +61,7 @@ int main(int argc, char *argv[])
     // %LOCALAPPDATA%\Pandata\hfsmount\logs
     const QString base = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     if (!Logger::instance().open(QDir(base).filePath(QStringLiteral("logs"))))
-        QMessageBox::warning(nullptr, QStringLiteral("HFS+ for Windows"),
+        QMessageBox::warning(nullptr, QStringLiteral("Pandata HFS Mount"),
                              QStringLiteral("Could not create a log file in %1").arg(base));
 
     if (!ensureAgreementAccepted()) {

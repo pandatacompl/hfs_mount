@@ -97,7 +97,7 @@ const Rule kRules[] = {
      "The repair would not leave the volume consistent: nothing will be written. Check the volume "
      "on a Mac (Disk Utility → First Aid)."},
     {"disks and partitions are written only through a journal",
-     "This volume has no journal and hfsmount was not allowed to write it without one "
+     "This volume has no journal and pandata-hfsmount was not allowed to write it without one "
      "(--allow-unjournaled). Mount it read-write from the program again."},
     {"volume is not consistent",
      "The volume has no journal and does not check clean: nothing was written, writing on top "
@@ -242,8 +242,8 @@ QString explainFailure(const QStringList &lines)
     QStringList human;
     QString lastError;
     for (const QString &s : lines)
-        if (s.startsWith(QLatin1String("usage:")) || s.startsWith(QLatin1String("hfsmount 0.")))
-            return QStringLiteral("hfsmount.exe rejected the parameters (hfsgui and hfsmount versions "
+        if (s.startsWith(QLatin1String("usage:")) || s.startsWith(QLatin1String("pandata-hfsmount 0.")))
+            return QStringLiteral("pandata-hfsmount.exe rejected the parameters (pandata-hfsgui and pandata-hfsmount versions "
                                   "do not match?). See the log for details.");
     for (const QString &s : lines) {
         const ChildLine l = parseChildLine(s, true);

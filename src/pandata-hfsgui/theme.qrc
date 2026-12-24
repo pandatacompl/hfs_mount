@@ -17,7 +17,7 @@
     <!-- Help -> Licenses (aboutdialog.cpp). The installer ships the same texts (build.ps1). -->
     <qresource prefix="/licenses">
         <file alias="THIRD_PARTY.txt">../../installer/THIRD_PARTY.txt</file>
-        <file alias="hfsmount-LICENSE.txt">../../LICENSE</file>
+        <file alias="pandata-hfsmount-LICENSE.txt">../../LICENSE</file>
         <file alias="WinFsp-License.txt">licenses/WinFsp-License.txt</file>
         <file alias="Qt-LICENSE.txt">licenses/Qt-LICENSE.txt</file>
         <file alias="zlib-LICENSE.txt">../../third_party/zlib/LICENSE</file>

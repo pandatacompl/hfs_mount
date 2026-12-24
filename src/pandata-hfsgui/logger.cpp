@@ -37,7 +37,7 @@ bool Logger::open(const QString &dir, qint64 maxBytes, int keep)
 
 QString Logger::filePath() const
 {
-    return m_dir.isEmpty() ? QString() : QDir(m_dir).filePath(QStringLiteral("hfsgui.log"));
+    return m_dir.isEmpty() ? QString() : QDir(m_dir).filePath(QStringLiteral("pandata-hfsgui.log"));
 }
 
 QString Logger::formatLine(const QString &time, LogLevel level, const QString &op,
@@ -71,7 +71,7 @@ void Logger::rotateLocked()
     if (!fi.exists() || fi.size() < m_maxBytes)
         return;
     QDir d(m_dir);
-    auto name = [&](int i) { return d.filePath(QStringLiteral("hfsgui.%1.log").arg(i)); };
+    auto name = [&](int i) { return d.filePath(QStringLiteral("pandata-hfsgui.%1.log").arg(i)); };
     QFile::remove(name(m_keep));
     for (int i = m_keep - 1; i >= 1; --i)
         if (QFile::exists(name(i)))

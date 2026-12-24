@@ -1,5 +1,5 @@
 #pragma once
-// "Format partition as HFS+" (stage 8a in the GUI). Runs `hfsmount format` - first as a dry
+// "Format partition as HFS+" (stage 8a in the GUI). Runs `pandata-hfsmount format` - first as a dry
 // run (what will be destroyed, layout of the new volume), then for real with --yes and the
 // typed confirmation (diskNpM), so every safety check of the CLI applies here too.
 #include <QDialog>

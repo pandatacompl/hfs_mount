@@ -2,7 +2,7 @@
 // Log file with rotation (stage 9): one line per event
 //   2026-11-26 14:03:12.481 ERROR [mount disk3p2 X:] read failed | LBA=409640 NTSTATUS=0xC0000185
 // Level, local time, operation, message, then the optional LBA / NTSTATUS / win32 fields.
-// hfsgui.log grows to maxBytes, then becomes hfsgui.1.log (… up to keep files).
+// pandata-hfsgui.log grows to maxBytes, then becomes pandata-hfsgui.1.log (… up to keep files).
 // Thread-safe; every line is also emitted as lineAdded() for the log pane.
 #include <QMutex>
 #include <QObject>

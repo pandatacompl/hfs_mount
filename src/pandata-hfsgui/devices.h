@@ -74,7 +74,7 @@ SourceInfo scanImage(const QString &path);
 
 // A mounted volume stays listed even when a scan cannot read it (the disk is resetting or has
 // read errors): without its row the window shows it as unmounted and offers no "Unmount",
-// while hfsmount is still running. Such rows are taken over from `old` and marked stale.
+// while pandata-hfsmount is still running. Such rows are taken over from `old` and marked stale.
 struct MountedAt
 {
     QString path;       // SourceInfo::path
@@ -90,10 +90,10 @@ QString healthText(const VolumeInfo &v, int *severity = nullptr);
 
 // What may be done with a row (reason: why not, for tooltips / the warning banner).
 bool canMountRw(const SourceInfo &s, const PartRow &r, QString *reason);
-// Writing goes without a journal on a physical disk (stage 14): hfsmount gets
+// Writing goes without a journal on a physical disk (stage 14): pandata-hfsmount gets
 // --allow-unjournaled (the banner warns; the volume is checked before the first write).
 bool writesUnjournaled(const SourceInfo &s, const PartRow &r);
 bool canReplay(const SourceInfo &s, const PartRow &r, QString *reason);
-// The repair (stage 12, hfsmount repair) may be tried; the check itself tells whether it can.
+// The repair (stage 12, pandata-hfsmount repair) may be tried; the check itself tells whether it can.
 bool canRepair(const SourceInfo &s, const PartRow &r, QString *reason);
 bool canFormat(const SourceInfo &s, const PartRow &r, QString *reason);

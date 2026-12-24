@@ -254,7 +254,7 @@ void buildTree(DemoFs &d)
     d.root.index = d.nextIndex++;
 
     d.add(&d.root, L"README.txt", false,
-          "hfsmount stage 0 PoC: WinFsp host built with MinGW 7.3 (Qt 5.14.2 toolchain).\r\n");
+          "pandata-hfsmount stage 0 PoC: WinFsp host built with MinGW 7.3 (Qt 5.14.2 toolchain).\r\n");
     // Unicode names (NFC on the Windows side): Polish, Japanese, precomposed e-acute.
     d.add(&d.root, L"Zażółć gęślą jaźń.txt", false,
           "pl\r\n");

@@ -101,7 +101,7 @@ struct VolumeHealth
         return unmounted && !inconsistent &&
                (journal == JournalState::None || journal == JournalState::Empty);
     }
-    // hfsmount wrote it without the journal (stage 6) and did not unmount cleanly: the
+    // pandata-hfsmount wrote it without the journal (stage 6) and did not unmount cleanly: the
     // journal knows nothing about those changes, only fsck can tell whether it is consistent.
     bool writtenUnjournaled() const
     {

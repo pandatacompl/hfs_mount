@@ -69,7 +69,7 @@ struct RepairPlan
 {
     uint64_t volOffset = 0;
     VolumeHealth healthBefore;
-    // The read-only check before the repair (what `hfsmount check` reports). checkError: it
+    // The read-only check before the repair (what `pandata-hfsmount check` reports). checkError: it
     // could not run at all (e.g. a B-tree the Volume cannot open).
     ConsistencyReport before;
     std::string checkError;
